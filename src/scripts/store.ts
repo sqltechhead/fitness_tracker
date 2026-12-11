@@ -335,10 +335,10 @@ export function lineChart(points: { x: string; y: number }[], opts: { unit?: str
   const ticks = [min + (max - min) * 0.1, (min + max) / 2, max - (max - min) * 0.1];
   const labelEvery = Math.max(1, Math.ceil(points.length / 6));
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart" style="width:100%;height:auto;display:block">
-    ${ticks.map((t) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="#d3d4d8" stroke-dasharray="4 6"/><text x="${pad.l - 8}" y="${y(t) + 4}" text-anchor="end" fill="#696b73" font-size="12">${fmtKg(Math.round(t * 10) / 10)}</text>`).join('')}
-    <path d="${path} L${x(points.length - 1).toFixed(1)} ${H - pad.b} L${x(0).toFixed(1)} ${H - pad.b} Z" fill="#ff3b1f" fill-opacity="0.12"/>
-    <path d="${path}" fill="none" stroke="#0e0e10" stroke-width="3" stroke-linejoin="miter"/>
-    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="4.5" fill="#ff3b1f" stroke="#0e0e10" stroke-width="2"><title>${esc(p.x)}: ${fmtKg(Math.round(p.y * 10) / 10)}${opts.unit ?? ''}</title></circle>`).join('')}
-    ${points.map((p, i) => (i % labelEvery === 0 || i === points.length - 1 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" fill="#696b73" font-size="12">${esc(p.x)}</text>` : '')).join('')}
+    ${ticks.map((t) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="#303137" stroke-dasharray="4 6"/><text x="${pad.l - 8}" y="${y(t) + 4}" text-anchor="end" fill="#8e9099" font-size="12">${fmtKg(Math.round(t * 10) / 10)}</text>`).join('')}
+    <path d="${path} L${x(points.length - 1).toFixed(1)} ${H - pad.b} L${x(0).toFixed(1)} ${H - pad.b} Z" fill="#ff3b1f" fill-opacity="0.18"/>
+    <path d="${path}" fill="none" stroke="#f1f1ee" stroke-width="3" stroke-linejoin="miter"/>
+    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="4.5" fill="#ff3b1f" stroke="#121214" stroke-width="2"><title>${esc(p.x)}: ${fmtKg(Math.round(p.y * 10) / 10)}${opts.unit ?? ''}</title></circle>`).join('')}
+    ${points.map((p, i) => (i % labelEvery === 0 || i === points.length - 1 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" fill="#8e9099" font-size="12">${esc(p.x)}</text>` : '')).join('')}
   </svg>`;
 }

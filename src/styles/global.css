@@ -5,28 +5,29 @@
 @import '@fontsource/barlow-condensed/800.css';
 @import '@fontsource/barlow-condensed/800-italic.css';
 
-/* Gym-poster look: concrete ground, black ink, signal red, volt for "done".
-   Square corners, heavy rules, hard offset shadows. */
+/* Gym-poster look, after dark: near-black ground, chalk-white rules,
+   signal red, volt for "done". Square corners, heavy rules, hard offset shadows. */
 :root {
-  --bg: #e8e9eb;
-  --panel: #ffffff;
-  --panel-2: #f2f2f3;
-  --text: #0e0e10;
-  --text-2: #3a3b41;
-  --muted: #696b73;
-  --line: #0e0e10;
-  --line-soft: #d3d4d8;
+  --bg: #121214;
+  --panel: #1b1c20;
+  --panel-2: #25262b;
+  --black: #0b0b0c; /* surfaces (header, footer) and text on red / volt */
+  --text: #f1f1ee;
+  --text-2: #c5c6cc;
+  --muted: #8e9099;
+  --line: #f1f1ee;
+  --line-soft: #303137;
   --accent: #ff3b1f;
-  --accent-ink: #c4210a; /* red that passes contrast as text on white */
+  --accent-ink: #ff6b52; /* red that passes contrast as text on the dark ground */
   --go: #c6f432;
-  --danger: #c4210a;
-  --shadow: 6px 6px 0 var(--text);
+  --danger: #ff6b52;
+  --shadow: 6px 6px 0 var(--accent);
 
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-body: 'Barlow', system-ui, sans-serif;
 
   --max: 1240px;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 *,
@@ -135,7 +136,7 @@ img {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-decoration: none;
-  border: 3px solid var(--text);
+  border: 3px solid var(--line);
   color: var(--text);
   background: var(--panel);
   cursor: pointer;
@@ -146,14 +147,15 @@ img {
 }
 
 .btn-primary {
-  background: var(--text);
-  color: #fff;
-  box-shadow: 5px 5px 0 var(--accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--black);
+  box-shadow: 5px 5px 0 var(--text);
 }
 
 .btn-primary:hover {
-  color: #fff;
-  box-shadow: 7px 7px 0 var(--accent);
+  color: var(--black);
+  box-shadow: 7px 7px 0 var(--text);
 }
 
 .section-title {
@@ -220,6 +222,7 @@ img {
 
 .prose a:hover {
   background: var(--go);
+  color: var(--black);
 }
 
 .prose strong {
@@ -237,7 +240,7 @@ img {
 
 .prose hr {
   border: 0;
-  border-top: 3px solid var(--text);
+  border-top: 3px solid var(--line);
   margin: 2.5em 0;
 }
 
@@ -252,7 +255,7 @@ img {
 .prose pre {
   font-size: 15px;
   padding: 20px 22px;
-  background: var(--text);
+  background: var(--black);
   color: #fff;
   overflow-x: auto;
 }
@@ -261,7 +264,7 @@ img {
   margin-inline: 0;
   padding: 18px 22px;
   background: var(--panel);
-  border-left: 6px solid var(--text);
+  border-left: 6px solid var(--line);
 }
 
 .prose blockquote > :first-child {
@@ -271,7 +274,7 @@ img {
 /* Callouts: > text + {: .prompt-tip } */
 .prose .callout {
   position: relative;
-  border: 3px solid var(--text);
+  border: 3px solid var(--line);
   padding-top: 34px;
 }
 
@@ -288,10 +291,10 @@ img {
   color: var(--text);
 }
 
-.prose .callout-tip::before { content: 'Tip'; background: var(--go); }
-.prose .callout-info::before { content: 'Note'; background: var(--line-soft); }
-.prose .callout-warning::before { content: 'Watch out'; background: #ffd23f; }
-.prose .callout-danger::before { content: 'Danger'; background: var(--accent); color: #fff; }
+.prose .callout-tip::before { content: 'Tip'; background: var(--go); color: var(--black); }
+.prose .callout-info::before { content: 'Note'; background: var(--muted); color: var(--black); }
+.prose .callout-warning::before { content: 'Watch out'; background: #ffd23f; color: var(--black); }
+.prose .callout-danger::before { content: 'Danger'; background: var(--accent); color: var(--black); }
 
 .prose table {
   width: 100%;
@@ -314,7 +317,7 @@ img {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  background: var(--text);
+  background: var(--black);
   color: #fff;
 }
 
@@ -324,7 +327,7 @@ img {
 
 .card {
   background: var(--panel);
-  border: 3px solid var(--text);
+  border: 3px solid var(--line);
   padding: 24px;
 }
 
@@ -375,7 +378,7 @@ img {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  border: 2px solid var(--text);
+  border: 2px solid var(--line);
   color: var(--text);
   background: var(--panel);
   text-decoration: none;
@@ -384,9 +387,9 @@ img {
 
 button.chip { cursor: pointer; min-height: 38px; }
 button.chip:hover { background: var(--panel-2); }
-.chip[aria-pressed='true'] { background: var(--text); color: #fff; }
-.chip-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
-.chip-mint, .chip-go { background: var(--go); color: var(--text); }
+.chip[aria-pressed='true'] { background: var(--text); color: var(--black); }
+.chip-accent { background: var(--accent); border-color: var(--accent); color: var(--black); }
+.chip-mint, .chip-go { background: var(--go); border-color: var(--go); color: var(--black); }
 
 .btn-sm { min-height: 40px; padding: 0 14px; font-size: 16px; }
 .btn-ghost { background: transparent; }
@@ -404,7 +407,7 @@ textarea {
   font-size: 16px;
   color: var(--text);
   background: var(--panel);
-  border: 2px solid var(--text);
+  border: 2px solid var(--line);
   border-radius: 0;
   padding: 8px 12px;
   min-height: 44px;
@@ -457,7 +460,7 @@ legend {
   align-items: center;
   min-height: 44px;
   padding: 0 16px;
-  border: 2px solid var(--text);
+  border: 2px solid var(--line);
   background: var(--panel);
   font-family: var(--font-display);
   font-weight: 600;
@@ -468,7 +471,7 @@ legend {
 
 .segmented input:checked + span {
   background: var(--text);
-  color: #fff;
+  color: var(--black);
   box-shadow: 3px 3px 0 var(--accent);
 }
 
@@ -498,7 +501,7 @@ legend {
   letter-spacing: 0.06em;
   color: var(--muted);
   font-size: 14px;
-  border-bottom: 3px solid var(--text);
+  border-bottom: 3px solid var(--line);
 }
 
 .table-wrap { overflow-x: auto; }
@@ -508,7 +511,7 @@ legend {
   text-align: center;
   border: 2px dashed var(--muted);
   color: var(--muted);
-  background: repeating-linear-gradient(-45deg, transparent 0 12px, rgba(14, 14, 16, 0.03) 12px 24px);
+  background: repeating-linear-gradient(-45deg, transparent 0 12px, rgba(255, 255, 255, 0.025) 12px 24px);
 }
 
 .toast {
@@ -517,8 +520,8 @@ legend {
   bottom: 24px;
   transform: translateX(-50%);
   background: var(--go);
-  color: var(--text);
-  border: 3px solid var(--text);
+  color: var(--black);
+  border: 3px solid var(--black);
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 19px;
@@ -532,7 +535,7 @@ legend {
 /* Hazard stripe used as a divider */
 .stripe {
   height: 14px;
-  background: repeating-linear-gradient(-45deg, var(--text) 0 12px, var(--accent) 12px 24px);
+  background: repeating-linear-gradient(-45deg, var(--black) 0 12px, var(--accent) 12px 24px);
 }
 
 @media (max-width: 640px) {
@@ -543,6 +546,7 @@ legend {
 
 @media print {
   .site-header, .site-footer, .no-print, .stripe { display: none !important; }
-  body, html { background: #fff; }
+  body, html { background: #fff; color: #000; }
+  :root { --text: #000; --text-2: #222; --panel: #fff; --line: #000; }
   .card { box-shadow: none !important; }
 }
