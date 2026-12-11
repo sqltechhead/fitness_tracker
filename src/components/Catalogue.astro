@@ -1,0 +1,6 @@
+---
+// Embeds the exercise library and built-in plans as JSON for the browser scripts.
+import { getCatalogue } from '../lib/data';
+const data = await getCatalogue();
+---
+<script type="application/json" id="catalogue" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />

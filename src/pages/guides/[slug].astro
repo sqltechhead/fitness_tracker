@@ -1,0 +1,18 @@
+---
+import Page from '../../layouts/Page.astro';
+import { getCollection, render } from 'astro:content';
+
+export async function getStaticPaths() {
+  const guides = await getCollection('guides');
+  return guides.map((g) => ({ params: { slug: g.id }, props: { g } }));
+}
+const { g } = Astro.props;
+const { Content } = await render(g);
+---
+<Page title={g.data.title} lede={g.data.summary}>
+  <article class="prose"><Content /></article>
+</Page>
+<style>
+  .prose { max-width: 760px; }
+  .prose :global(h2:first-child) { margin-top: 0; }
+</style>

@@ -1,0 +1,86 @@
+---
+import Logo from './Logo.astro';
+import { SITE, url } from '../lib/site';
+const path = Astro.url.pathname;
+const links = [
+  { href: url('plans/'), label: 'Plans' },
+  { href: url('planner/'), label: 'Planner' },
+  { href: url('log/'), label: 'Log' },
+  { href: url('exercises/'), label: 'Exercises' },
+  { href: url('guides/'), label: 'Guides' },
+  { href: url('tools/'), label: 'Tools' },
+];
+---
+<header class="site-header">
+  <div class="container bar">
+    <a href={url()} class="brand">
+      <Logo />
+      <span>{SITE.title}</span>
+    </a>
+    <nav aria-label="Main">
+      {links.map((l) => (
+        <a href={l.href} aria-current={path.startsWith(l.href) ? 'page' : undefined}>{l.label}</a>
+      ))}
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    background: var(--text);
+    color: #fff;
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 32px;
+    min-height: 72px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #fff;
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 800;
+    font-size: 28px;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+  }
+  .brand:hover { color: #fff; }
+  nav {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: stretch;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 19px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  nav a {
+    color: #fff;
+    text-decoration: none;
+    padding: 24px 12px 20px;
+    border-bottom: 4px solid transparent;
+  }
+  nav a:hover { color: var(--go); }
+  nav a[aria-current='page'] {
+    border-bottom-color: var(--accent);
+  }
+  @media (max-width: 760px) {
+    .bar { padding-top: 14px; }
+    nav {
+      flex-basis: 100%;
+      justify-content: space-between;
+      font-size: 16px;
+      letter-spacing: 0.03em;
+    }
+    nav a { padding: 12px 2px 10px; }
+  }
+</style>

@@ -1,0 +1,22 @@
+---
+import Page from '../../layouts/Page.astro';
+import { getCollection } from 'astro:content';
+import { url } from '../../lib/site';
+const guides = (await getCollection('guides')).sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99) || +b.data.date - +a.data.date);
+---
+<Page title="Guides" lede="Short reads on training, written to be useful rather than exhaustive.">
+  <div class="grid">
+    {guides.map((g) => (
+      <a class="card card-link lift" href={url(`guides/${g.id}/`)}>
+        <p class="eyebrow">{g.data.tags.join(' · ')}</p>
+        <h2>{g.data.title}</h2>
+        <p class="muted">{g.data.summary}</p>
+      </a>
+    ))}
+  </div>
+</Page>
+<style>
+  h2 { font-size: 1.5rem; margin: 4px 0 8px; }
+  .eyebrow, p { margin: 0; }
+  .muted { font-size: 16px; }
+</style>

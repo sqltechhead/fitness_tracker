@@ -1,0 +1,34 @@
+title: Dumbbell Full Body ×3
+summary: Three full-body sessions a week, each about 45 minutes. The simplest plan that works — ideal for starting out or getting back into it.
+goal: general
+level: beginner
+daysPerWeek: 3
+weeks: 8
+minutes: 45
+equipment: [dumbbells, bench, bodyweight]
+progression: >-
+  Add a rep each session until you reach the top of the range on all sets, then go up a dumbbell.
+  Rest a day between sessions (Mon / Wed / Fri works well).
+days:
+  - name: Day 1
+    exercises:
+      - { exercise: goblet-squat, sets: 3, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: dumbbell-bench-press, sets: 3, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: one-arm-dumbbell-row, sets: 3, reps: "8-12", rest: "60s", rir: 2, notes: Each side }
+      - { exercise: glute-bridge, sets: 2, reps: "15-20", rest: "60s" }
+      - { exercise: plank, sets: 3, reps: "30s", rest: "45s" }
+  - name: Day 2
+    exercises:
+      - { exercise: dumbbell-rdl, sets: 3, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: seated-dumbbell-press, sets: 3, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: chest-supported-row, sets: 3, reps: "10-15", rest: "60s", rir: 2 }
+      - { exercise: step-up, sets: 2, reps: "10", rest: "60s", notes: Each leg }
+      - { exercise: dead-bug, sets: 3, reps: "8", rest: "45s", notes: Each side }
+  - name: Day 3
+    exercises:
+      - { exercise: reverse-lunge, sets: 3, reps: "8-12", rest: "90s", rir: 2, notes: Each leg }
+      - { exercise: incline-dumbbell-press, sets: 3, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: bent-over-dumbbell-row, sets: 3, reps: "8-12", rest: "60s", rir: 2 }
+      - { exercise: dumbbell-curl, sets: 2, reps: "10-15", rest: "45s", rir: 1 }
+      - { exercise: overhead-triceps-extension, sets: 2, reps: "10-15", rest: "45s", rir: 1 }
+    finisher: "Farmer's carry: 3 × 30 m."

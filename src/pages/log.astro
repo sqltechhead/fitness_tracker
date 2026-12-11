@@ -1,0 +1,514 @@
+---
+import Page from '../layouts/Page.astro';
+import Catalogue from '../components/Catalogue.astro';
+---
+<Page title="Log" lede="Today's session, your progress and everything you've lifted. Saved in this browser — back it up now and then.">
+  <Catalogue />
+  <div id="session"></div>
+
+  <div class="two">
+    <section class="card" id="progress-card">
+      <h2>Progress</h2>
+      <label for="progress-ex" class="sr-only">Exercise</label>
+      <select id="progress-ex"></select>
+      <div id="progress-chart"></div>
+      <p class="muted small">Estimated one-rep max from your best set each session.</p>
+    </section>
+
+    <section class="card">
+      <h2>Bodyweight</h2>
+      <form id="bw-form" class="bw-form">
+        <input type="date" id="bw-date" aria-label="Date" required />
+        <input type="number" id="bw-kg" step="0.1" min="30" max="250" placeholder="kg" aria-label="Bodyweight in kg" required />
+        <button class="btn btn-primary btn-sm" type="submit">Add</button>
+      </form>
+      <div id="bw-chart"></div>
+      <p id="bw-summary" class="muted small"></p>
+    </section>
+  </div>
+
+  <section class="history">
+    <h2 class="section-title">History</h2>
+    <div id="history"></div>
+  </section>
+
+  <section class="card settings">
+    <h2>Settings & backup</h2>
+    <div class="settings-row">
+      <label>Weight jump when it's time to go up
+        <select id="increment">
+          {[1, 1.25, 2, 2.5, 4, 5].map((n) => <option value={n}>{n} kg</option>)}
+        </select>
+      </label>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-sm" id="export">Export backup</button>
+      <label class="btn btn-sm btn-ghost" for="import">Import backup</label>
+      <input type="file" id="import" accept="application/json,.json" hidden />
+    </div>
+    <p class="muted small">Your log lives in this browser. Export a backup to move it to another device or keep it safe.</p>
+  </section>
+
+  <div class="timer" id="timer" hidden>
+    <span class="timer-label">Rest</span>
+    <span class="timer-time" id="timer-time">0:00</span>
+    <button class="btn btn-sm btn-ghost" id="timer-add">+30s</button>
+    <button class="btn btn-sm btn-ghost" id="timer-skip">Skip</button>
+  </div>
+</Page>
+
+<script>
+  import {
+    store, catalogue, base, esc, uid, toast, download, today, fmtKg, fmtDate,
+    lastPerformance, suggestion, planWeek, nextDayIndex, repRange, e1rm, lineChart,
+    type Session, type ClientPlan, type LoggedExercise,
+  } from '../scripts/store';
+
+  const cat = catalogue();
+  const exName = (id: string) => cat.exercises.find((e) => e.id === id)?.name ?? id;
+  const sessionEl = document.getElementById('session')!;
+
+  // ------------------------------------------------------------------ session
+  function newDraft(plan: ClientPlan, dayIndex: number): Session {
+    const day = plan.days[dayIndex];
+    const sessions = store.sessions();
+    const inc = store.settings().increment;
+    return {
+      id: uid('s-'),
+      date: new Date().toISOString(),
+      planId: plan.id,
+      planTitle: plan.title,
+      dayIndex,
+      dayName: day.name,
+      entries: day.exercises.map((t) => {
+        const last = lastPerformance(t.id, sessions)?.entry;
+        const sug = suggestion(t, last, inc);
+        return {
+          id: t.id,
+          name: exName(t.id),
+          target: t,
+          sets: Array.from({ length: t.sets }, () => ({ kg: sug.kg, reps: null, done: false })),
+        };
+      }),
+    };
+  }
+
+  function hasWork(s: Session | null) {
+    return !!s && s.entries.some((e) => e.sets.some((x) => x.done));
+  }
+
+  function renderSession() {
+    const plan = store.activePlan();
+    if (!plan) {
+      sessionEl.innerHTML = `<div class="empty card-like">
+        <h2>No active plan</h2>
+        <p>Pick one from <a href="${base()}plans/">Plans</a> or build your own in the <a href="${base()}planner/">Planner</a>, then come back here to train.</p>
+      </div>`;
+      return;
+    }
+    let draft = store.draft();
+    if (!draft || draft.planId !== plan.id) {
+      draft = newDraft(plan, nextDayIndex(plan));
+      store.setDraft(draft);
+    }
+    const d = draft;
+    const sessions = store.sessions();
+    const inc = store.settings().increment;
+
+    sessionEl.innerHTML = `
+      <div class="session-head">
+        <div>
+          <p class="eyebrow">Week ${planWeek(plan)} of ${plan.weeks} · <a href="${base()}plans/">${esc(plan.title)}</a></p>
+          <h2 class="day-title">${esc(d.dayName)}</h2>
+        </div>
+        <div class="chips" role="group" aria-label="Choose session">
+          ${plan.days.map((day, i) => `<button class="chip" data-day="${i}" aria-pressed="${i === d.dayIndex}">${esc(day.name)}</button>`).join('')}
+        </div>
+      </div>
+      ${plan.days[d.dayIndex]?.focus ? `<p class="muted focus">${esc(plan.days[d.dayIndex].focus)}</p>` : ''}
+      <div class="entries">
+        ${d.entries.map((e, ei) => renderEntry(e, ei, sessions, inc)).join('')}
+      </div>
+      ${plan.days[d.dayIndex]?.finisher ? `<p class="card finisher"><strong>Finisher:</strong> ${esc(plan.days[d.dayIndex].finisher)}</p>` : ''}
+      <label class="notes-label" for="notes">Notes</label>
+      <textarea id="notes" rows="2" placeholder="How did it feel? Sleep, energy, anything that hurt…">${esc(d.notes ?? '')}</textarea>
+      <div class="btn-row finish-row">
+        <button class="btn btn-primary lift" id="finish">Finish & save session</button>
+        <button class="btn btn-ghost btn-sm" id="discard">Reset</button>
+      </div>`;
+  }
+
+  function renderEntry(e: LoggedExercise, ei: number, sessions: Session[], inc: number) {
+    const lp = lastPerformance(e.id, sessions);
+    const sug = suggestion(e.target, lp?.entry, inc);
+    const range = repRange(e.target.reps);
+    const lastLine = lp
+      ? `Last time (${fmtDate(lp.session.date, { day: 'numeric', month: 'short' })}): ${lp.entry.sets
+          .filter((s) => s.done)
+          .map((s) => `${fmtKg(s.kg)}×${s.reps ?? '–'}`)
+          .join(', ')}`
+      : 'Not done before';
+    const ex = cat.exercises.find((x) => x.id === e.id);
+    const bodyweight = !!ex && ex.equipment.every((q) => q === 'bodyweight' || q === 'bench' || q === 'pull-up bar');
+    const timed = /\d\s*s$/i.test(e.target.reps) || /m$/i.test(e.target.reps);
+    if (sug.kind === 'new' && (bodyweight || timed)) sug.text = timed ? 'Log seconds (or metres) in the reps box.' : 'Bodyweight — leave kg blank, or add a weight if it gets easy.';
+    const badge = sug.kind === 'up' ? `<span class="chip chip-mint">↑ ${esc(sug.text)}</span>` : `<span class="hint-text">${esc(sug.text)}</span>`;
+    const complete = e.sets.length > 0 && e.sets.every((s) => s.done);
+    return `
+      <article class="card entry${complete ? ' complete' : ''}" data-entry="${ei}">
+        <header>
+          <h3><a href="${base()}exercises/${e.id}/">${esc(e.name)}</a></h3>
+          <p class="target">${e.target.sets} × ${esc(e.target.reps)}${e.target.rir !== undefined && e.target.rir !== null ? ` · RIR ${e.target.rir}` : ''}${e.target.rest ? ` · rest ${esc(e.target.rest)}` : ''}${e.target.notes ? ` · ${esc(e.target.notes)}` : ''}</p>
+          <p class="last muted">${esc(lastLine)}</p>
+          <p class="sug">${badge}</p>
+        </header>
+        <div class="sets">
+          <div class="set-labels" aria-hidden="true"><span>Set</span><span>kg</span><span>${timed ? (/m$/i.test(e.target.reps) ? 'Metres' : 'Secs') : 'Reps'}</span><span></span></div>
+          ${e.sets
+            .map(
+              (s, si) => `
+            <div class="set${s.done ? ' done' : ''}" data-set="${si}">
+              <span class="set-no">${si + 1}</span>
+              <input type="number" inputmode="decimal" step="0.25" min="0" data-k="kg" value="${s.kg ?? ''}" placeholder="${bodyweight ? 'BW' : 'kg'}" aria-label="Set ${si + 1} weight" />
+              <input type="number" inputmode="numeric" min="0" data-k="reps" value="${s.reps ?? ''}" placeholder="${range ? range.max : esc(e.target.reps.replace(/[^\d-]/g, '').split('-').pop() || '')}" aria-label="Set ${si + 1} reps" />
+              <button class="tick" data-act="tick" aria-pressed="${s.done}" aria-label="Mark set ${si + 1} done">✓</button>
+            </div>`,
+            )
+            .join('')}
+        </div>
+        <div class="entry-actions">
+          <button class="link-btn" data-act="add-set">+ Set</button>
+          ${e.sets.length > 1 ? '<button class="link-btn" data-act="remove-set">− Set</button>' : ''}
+        </div>
+      </article>`;
+  }
+
+  function saveDraft(mut: (d: Session) => void, rerender = false) {
+    const d = store.draft();
+    if (!d) return;
+    mut(d);
+    store.setDraft(d);
+    if (rerender) renderSession();
+  }
+
+  sessionEl.addEventListener('input', (ev) => {
+    const t = ev.target as HTMLInputElement;
+    if (t.id === 'notes') return saveDraft((d) => (d.notes = t.value));
+    const setEl = t.closest<HTMLElement>('[data-set]');
+    const entryEl = t.closest<HTMLElement>('[data-entry]');
+    if (!setEl || !entryEl || !t.dataset.k) return;
+    saveDraft((d) => {
+      const s = d.entries[+entryEl.dataset.entry!].sets[+setEl.dataset.set!];
+      const v = t.value === '' ? null : Number(t.value);
+      if (t.dataset.k === 'kg') s.kg = v;
+      else s.reps = v;
+    });
+  });
+
+  sessionEl.addEventListener('click', (ev) => {
+    const t = ev.target as HTMLElement;
+    const dayBtn = t.closest<HTMLElement>('[data-day]');
+    if (dayBtn) {
+      const plan = store.activePlan()!;
+      const i = +dayBtn.dataset.day!;
+      if (i === store.draft()?.dayIndex) return;
+      if (hasWork(store.draft()) && !confirm('Switch session? Sets you have ticked here will be cleared.')) return;
+      store.setDraft(newDraft(plan, i));
+      return renderSession();
+    }
+    const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
+    const entryEl = t.closest<HTMLElement>('[data-entry]');
+    if (act && entryEl) {
+      const ei = +entryEl.dataset.entry!;
+      if (act === 'tick') {
+        const si = +t.closest<HTMLElement>('[data-set]')!.dataset.set!;
+        let rest = 0;
+        saveDraft((d) => {
+          const e = d.entries[ei];
+          const s = e.sets[si];
+          s.done = !s.done;
+          // Fill blanks so a quick tick still logs something sensible
+          if (s.done && s.reps === null) s.reps = repRange(e.target.reps)?.max ?? null;
+          // Carry the weight down to the next empty set
+          if (s.done && s.kg !== null && e.sets[si + 1] && e.sets[si + 1].kg === null) e.sets[si + 1].kg = s.kg;
+          if (s.done) rest = parseRest(e.target.rest);
+        }, true);
+        if (rest) startTimer(rest);
+      }
+      if (act === 'add-set') saveDraft((d) => {
+        const sets = d.entries[ei].sets;
+        sets.push({ kg: sets.at(-1)?.kg ?? null, reps: null, done: false });
+      }, true);
+      if (act === 'remove-set') saveDraft((d) => d.entries[ei].sets.pop(), true);
+      return;
+    }
+    if (t.id === 'finish') return finish();
+    if (t.id === 'discard') {
+      if (!confirm('Clear everything in this session?')) return;
+      const plan = store.activePlan()!;
+      store.setDraft(newDraft(plan, store.draft()?.dayIndex ?? 0));
+      renderSession();
+    }
+  });
+
+  function finish() {
+    const d = store.draft();
+    const plan = store.activePlan();
+    if (!d || !plan) return;
+    if (!hasWork(d)) return toast('Tick off at least one set first');
+    const started = new Date(d.date).getTime();
+    const s: Session = {
+      ...d,
+      date: new Date().toISOString(),
+      minutes: Math.round((Date.now() - started) / 60000),
+      entries: d.entries.map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })).filter((e) => e.sets.length),
+    };
+    store.addSession(s);
+    store.setDraft(newDraft(plan, (d.dayIndex + 1) % plan.days.length));
+    stopTimer();
+    toast('Session saved 💪');
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ------------------------------------------------------------------ rest timer
+  function parseRest(r?: string): number {
+    if (!r) return 0;
+    const m = r.match(/(?:(\d+)\s*m)?\s*(?:(\d+)\s*s?)?/i);
+    if (!m) return 0;
+    if (/m/i.test(r)) return (+(m[1] || 0)) * 60 + (+(m[2] || 0));
+    return +(m[2] || 0);
+  }
+  const timer = document.getElementById('timer')!;
+  const timerTime = document.getElementById('timer-time')!;
+  let endAt = 0;
+  let tick: number | undefined;
+  function startTimer(seconds: number) {
+    endAt = Date.now() + seconds * 1000;
+    timer.hidden = false;
+    timer.classList.remove('over');
+    clearInterval(tick);
+    tick = window.setInterval(updateTimer, 250);
+    updateTimer();
+  }
+  function updateTimer() {
+    const left = Math.round((endAt - Date.now()) / 1000);
+    const a = Math.abs(left);
+    timerTime.textContent = `${left < 0 ? '+' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`;
+    if (left <= 0 && !timer.classList.contains('over')) {
+      timer.classList.add('over');
+      navigator.vibrate?.([200, 100, 200]);
+    }
+    if (left < -120) stopTimer();
+  }
+  function stopTimer() {
+    clearInterval(tick);
+    timer.hidden = true;
+  }
+  document.getElementById('timer-add')!.addEventListener('click', () => {
+    endAt = Math.max(endAt, Date.now()) + 30_000;
+    timer.classList.remove('over');
+    updateTimer();
+  });
+  document.getElementById('timer-skip')!.addEventListener('click', stopTimer);
+
+  // ------------------------------------------------------------------ progress
+  const progressSel = document.getElementById('progress-ex') as HTMLSelectElement;
+  function renderProgress() {
+    const sessions = store.sessions();
+    const ids = [...new Set(sessions.flatMap((s) => s.entries.map((e) => e.id)))];
+    const chart = document.getElementById('progress-chart')!;
+    if (!ids.length) {
+      progressSel.hidden = true;
+      chart.innerHTML = '<p class="empty">Log a session and your lifts will chart here.</p>';
+      return;
+    }
+    progressSel.hidden = false;
+    const current = progressSel.value || store.activePlan()?.days[0]?.exercises[0]?.id || ids[0];
+    progressSel.innerHTML = ids
+      .map((id) => ({ id, name: exName(id) }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((x) => `<option value="${x.id}"${x.id === current ? ' selected' : ''}>${esc(x.name)}</option>`)
+      .join('');
+    const id = progressSel.value;
+    const pts = sessions
+      .map((s) => {
+        const e = s.entries.find((x) => x.id === id);
+        if (!e) return null;
+        const best = Math.max(0, ...e.sets.filter((x) => x.kg && x.reps).map((x) => e1rm(x.kg!, x.reps!)));
+        return best ? { x: fmtDate(s.date, { day: 'numeric', month: 'short' }), y: best } : null;
+      })
+      .filter(Boolean) as { x: string; y: number }[];
+    chart.innerHTML = pts.length ? lineChart(pts, { unit: ' kg' }) : '<p class="empty">No weighted sets logged for this one yet.</p>';
+  }
+  progressSel.addEventListener('change', renderProgress);
+
+  // ------------------------------------------------------------------ bodyweight
+  const bwDate = document.getElementById('bw-date') as HTMLInputElement;
+  const bwKg = document.getElementById('bw-kg') as HTMLInputElement;
+  bwDate.value = today();
+  document.getElementById('bw-form')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    store.addBodyweight(bwDate.value, Number(bwKg.value));
+    bwKg.value = '';
+    renderBodyweight();
+  });
+  function renderBodyweight() {
+    const all = store.bodyweight();
+    const chart = document.getElementById('bw-chart')!;
+    const summary = document.getElementById('bw-summary')!;
+    if (!all.length) {
+      chart.innerHTML = '<p class="empty">Weigh in once or twice a week, same time of day.</p>';
+      summary.textContent = '';
+      return;
+    }
+    chart.innerHTML = lineChart(all.slice(-40).map((b) => ({ x: fmtDate(b.date, { day: 'numeric', month: 'short' }), y: b.kg })), { unit: ' kg', height: 200 });
+    const first = all[0];
+    const last = all.at(-1)!;
+    const diff = last.kg - first.kg;
+    summary.textContent = `${fmtKg(last.kg)} kg on ${fmtDate(last.date)} · ${diff === 0 ? 'no change' : `${diff > 0 ? '+' : '−'}${fmtKg(Math.abs(Math.round(diff * 10) / 10))} kg`} since ${fmtDate(first.date, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  }
+
+  // ------------------------------------------------------------------ history
+  const historyEl = document.getElementById('history')!;
+  function renderHistory() {
+    const sessions = store.sessions().slice().reverse();
+    if (!sessions.length) {
+      historyEl.innerHTML = '<p class="empty">Finished sessions show up here.</p>';
+      return;
+    }
+    historyEl.innerHTML = sessions
+      .slice(0, 50)
+      .map((s) => {
+        const sets = s.entries.reduce((n, e) => n + e.sets.length, 0);
+        const volume = s.entries.reduce((n, e) => n + e.sets.reduce((m, x) => m + (x.kg ?? 0) * (x.reps ?? 0), 0), 0);
+        return `
+        <details class="card session">
+          <summary>
+            <span class="when">${fmtDate(s.date)}</span>
+            <strong>${esc(s.dayName)}</strong>
+            <span class="muted">${sets} sets · ${Math.round(volume).toLocaleString('en-GB')} kg moved${s.minutes ? ` · ${s.minutes} min` : ''}</span>
+          </summary>
+          <div class="table-wrap"><table class="table">
+            <thead><tr><th>Exercise</th><th>Sets</th></tr></thead>
+            <tbody>${s.entries.map((e) => `<tr><td>${esc(e.name)}</td><td>${e.sets.map((x) => `${fmtKg(x.kg)} × ${x.reps ?? '–'}`).join(', ')}</td></tr>`).join('')}</tbody>
+          </table></div>
+          ${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ''}
+          <p class="muted small">${esc(s.planTitle)} <button class="link-btn danger" data-del="${s.id}">Delete session</button></p>
+        </details>`;
+      })
+      .join('');
+  }
+  historyEl.addEventListener('click', (e) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-del]')?.dataset.del;
+    if (id && confirm('Delete this session for good?')) {
+      store.deleteSession(id);
+      renderAll();
+    }
+  });
+
+  // ------------------------------------------------------------------ settings & backup
+  const inc = document.getElementById('increment') as HTMLSelectElement;
+  inc.value = String(store.settings().increment);
+  inc.addEventListener('change', () => {
+    store.setSettings({ ...store.settings(), increment: Number(inc.value) });
+    renderSession();
+  });
+  document.getElementById('export')!.addEventListener('click', () => {
+    download(`fitness-tracker-backup-${today()}.json`, JSON.stringify(store.backup(), null, 2), 'application/json');
+  });
+  document.getElementById('import')!.addEventListener('change', async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      store.restore(JSON.parse(await file.text()));
+      toast('Backup restored');
+      renderAll();
+    } catch (err) {
+      toast((err as Error).message || 'Could not read that file');
+    }
+  });
+
+  function renderAll() {
+    renderSession();
+    renderProgress();
+    renderBodyweight();
+    renderHistory();
+  }
+  renderAll();
+</script>
+
+<style>
+  #session { margin-bottom: 56px; }
+  #session :global(.card-like) { padding: 40px; }
+  #session :global(.card-like h2) { font-size: 1.8rem; margin-bottom: 8px; color: var(--text); }
+  #session :global(.card-like a) { color: var(--accent); }
+  #session :global(.session-head) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  #session :global(.eyebrow) { margin: 0; }
+  #session :global(.eyebrow a) { color: inherit; }
+  #session :global(.day-title) { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 800; }
+  #session :global(.focus) { margin: 4px 0 0; }
+  #session :global(.entries) { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); margin-top: 24px; }
+  #session :global(.entry) { display: flex; flex-direction: column; gap: 12px; padding: 20px; transition: border-color 0.2s; }
+  #session :global(.entry.complete) { border-color: var(--go); }
+  #session :global(.entry h3) { font-size: 1.65rem; }
+  #session :global(.entry h3 a) { text-decoration: none; }
+  #session :global(.entry header p) { margin: 4px 0 0; font-size: 15px; }
+  #session :global(.target) { color: var(--accent); font-weight: 700; }
+  #session :global(.hint-text) { color: var(--text-2); font-size: 14px; }
+  #session :global(.sug .chip) { white-space: normal; font-size: 13px; }
+  #session :global(.set-labels), #session :global(.set) { display: grid; grid-template-columns: 36px 1fr 1fr 52px; gap: 8px; align-items: center; }
+  #session :global(.set-labels) { font-size: 12px; font-weight: 700; color: var(--muted); }
+  #session :global(.sets) { display: grid; gap: 8px; }
+  #session :global(.set-no) { font-family: var(--font-display); font-weight: 800; color: var(--muted); text-align: center; }
+  #session :global(.set input) { min-height: 46px; text-align: center; font-size: 18px; font-weight: 700; padding: 6px; }
+  #session :global(.set.done input) { border-color: var(--go); color: var(--go); }
+  #session :global(.tick) {
+    height: 46px; border-radius: 0; border: 2px solid var(--line); background: transparent;
+    color: var(--muted); font-size: 22px; font-weight: 800; cursor: pointer;
+  }
+  #session :global(.tick[aria-pressed='true']) { background: var(--go); border-color: var(--go); color: var(--bg); }
+  #session :global(.entry-actions) { display: flex; gap: 16px; }
+  :global(.link-btn) { background: none; border: 0; color: var(--text-2); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; padding: 6px 0; }
+  :global(.link-btn:hover) { color: var(--accent); }
+  :global(.link-btn.danger) { color: var(--danger); margin-left: 12px; }
+  #session :global(.finisher) { margin: 20px 0 0; border-style: dashed; }
+  #session :global(.notes-label) { display: block; margin: 24px 0 8px; }
+  #session :global(#notes) { width: 100%; resize: vertical; }
+  #session :global(.finish-row) { margin-top: 16px; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+  .two h2, .settings h2 { font-size: 1.5rem; margin-bottom: 14px; }
+  #progress-ex { width: 100%; margin-bottom: 12px; }
+  .small { font-size: 14px; margin: 10px 0 0; }
+  .bw-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 12px; }
+
+  .history { margin-top: 56px; }
+  #history { display: grid; gap: 12px; }
+  #history :global(.session) { padding: 0; }
+  #history :global(summary) { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 16px 20px; cursor: pointer; }
+  #history :global(summary .when) { font-family: var(--font-display); color: var(--accent); min-width: 110px; }
+  #history :global(details[open] summary) { border-bottom: 1px solid var(--line-soft); }
+  #history :global(details > :not(summary)) { margin: 12px 20px; }
+
+  .settings { margin-top: 56px; display: grid; gap: 12px; }
+  .settings label:not(.btn) { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+  .timer {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px 10px 20px;
+    background: var(--panel-2); border: 2px solid var(--accent);
+    border-radius: 0;
+    box-shadow: 4px 6px 0 rgba(0, 0, 0, 0.35);
+    z-index: 40;
+  }
+  .timer[hidden] { display: none; }
+  .timer-label { font-weight: 700; color: var(--muted); }
+  .timer-time { font-family: var(--font-display); font-weight: 800; font-size: 28px; min-width: 76px; font-variant-numeric: tabular-nums; }
+  .timer:global(.over) { border-color: var(--go); animation: pulse 1s ease-in-out infinite; }
+  .timer:global(.over) .timer-time { color: var(--go); }
+  @keyframes pulse { 50% { transform: translateX(-50%) scale(1.04); } }
+  @media (prefers-reduced-motion: reduce) { .timer:global(.over) { animation: none; } }
+</style>

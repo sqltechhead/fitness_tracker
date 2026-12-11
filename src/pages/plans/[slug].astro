@@ -1,0 +1,97 @@
+---
+import Page from '../../layouts/Page.astro';
+import Catalogue from '../../components/Catalogue.astro';
+import { getPlans, getExercises, GOAL_LABELS } from '../../lib/data';
+import { url } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const plans = await getPlans();
+  return plans.map((p) => ({ params: { slug: p.id }, props: { plan: p } }));
+}
+const { plan } = Astro.props;
+const d = plan.data;
+const exercises = new Map((await getExercises()).map((e) => [e.id, e]));
+---
+<Page title={d.title} lede={d.summary}>
+  <Catalogue />
+  <div class="meta">
+    <ul class="chips">
+      <li class="chip chip-accent">{GOAL_LABELS[d.goal]}</li>
+      <li class="chip">{d.level}</li>
+      <li class="chip">{d.daysPerWeek} days / week</li>
+      <li class="chip">{d.weeks} weeks</li>
+      {d.minutes && <li class="chip">~{d.minutes} min</li>}
+      {d.equipment.map((e) => <li class="chip">{e}</li>)}
+    </ul>
+    <div class="btn-row no-print">
+      <button class="btn btn-primary lift" id="start" data-id={plan.id}>Start this plan</button>
+      <a class="btn lift" href={url(`planner/?from=${plan.id}`)}>Customise in planner</a>
+      <button class="btn btn-ghost" onclick="window.print()">Print</button>
+    </div>
+  </div>
+
+  <div class="card progression">
+    <p class="eyebrow">How to progress</p>
+    <p>{d.progression}</p>
+  </div>
+
+  <div class="days">
+    {d.days.map((day, i) => (
+      <section class="card day">
+        <p class="eyebrow">Day {i + 1}</p>
+        <h2>{day.name}</h2>
+        {day.focus && <p class="muted focus">{day.focus}</p>}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Exercise</th><th>Sets × reps</th><th>RIR</th><th>Rest</th></tr></thead>
+            <tbody>
+              {day.exercises.map((x) => {
+                const ex = exercises.get(x.exercise.id);
+                return (
+                  <tr>
+                    <td>
+                      <a href={url(`exercises/${x.exercise.id}/`)}>{ex?.data.name ?? x.exercise.id}</a>
+                      {x.notes && <div class="note">{x.notes}</div>}
+                    </td>
+                    <td class="nowrap">{x.sets} × {x.reps}</td>
+                    <td>{x.rir ?? '–'}</td>
+                    <td>{x.rest}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {day.finisher && <p class="finisher"><strong>Finisher:</strong> {day.finisher}</p>}
+      </section>
+    ))}
+  </div>
+</Page>
+
+<script>
+  import { catalogue, startPlan, toast, base } from '../../scripts/store';
+  const btn = document.getElementById('start') as HTMLButtonElement;
+  btn.addEventListener('click', () => {
+    const plan = catalogue().plans.find((p) => p.id === btn.dataset.id);
+    if (!plan) return;
+    startPlan(plan);
+    toast(`${plan.title} is now your active plan`);
+    setTimeout(() => (location.href = base() + 'log/'), 900);
+  });
+</script>
+
+<style>
+  .meta { display: flex; flex-direction: column; gap: 20px; margin-bottom: 32px; }
+  .progression { margin-bottom: 32px; max-width: 860px; border-style: dashed; }
+  .progression p:last-child { margin: 6px 0 0; color: var(--text-2); }
+  .progression .eyebrow { margin: 0; }
+  .days { display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
+  .day h2 { font-size: 1.8rem; }
+  .day .eyebrow { margin: 0; }
+  .focus { margin: 4px 0 0; }
+  .table { margin-top: 16px; }
+  .table a { font-weight: 700; text-decoration-color: var(--line); text-underline-offset: 4px; }
+  .note { font-size: 14px; color: var(--muted); }
+  .nowrap { white-space: nowrap; }
+  .finisher { margin: 16px 0 0; font-size: 16px; color: var(--text-2); }
+</style>

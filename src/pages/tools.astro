@@ -1,0 +1,156 @@
+---
+import Page from '../layouts/Page.astro';
+---
+<Page title="Tools" lede="Quick sums for the garage: one-rep max, warm-up sets and what to load on the bar or handles.">
+  <div class="tools">
+    <section class="card tool" id="orm">
+      <h2>One-rep max</h2>
+      <p class="muted">Estimate it from a hard set — no need to test a true max.</p>
+      <div class="inputs">
+        <label>Weight (kg)<input type="number" step="0.5" min="0" data-in="kg" value="24" /></label>
+        <label>Reps<input type="number" min="1" max="20" data-in="reps" value="10" /></label>
+      </div>
+      <p class="big"><span data-out="max">–</span> <small>kg estimated 1RM</small></p>
+      <div class="table-wrap">
+        <table class="table"><thead><tr><th>Reps</th><th>% of 1RM</th><th>Weight</th></tr></thead><tbody data-out="table"></tbody></table>
+      </div>
+    </section>
+
+    <section class="card tool" id="warmup">
+      <h2>Warm-up sets</h2>
+      <p class="muted">Ramp up to your first working set without tiring yourself out.</p>
+      <div class="inputs">
+        <label>Working weight (kg)<input type="number" step="0.5" min="0" data-in="kg" value="30" /></label>
+        <label>Round to (kg)<select data-in="step"><option value="1">1</option><option value="2" selected>2</option><option value="2.5">2.5</option><option value="5">5</option></select></label>
+      </div>
+      <ol class="ramp" data-out="sets"></ol>
+    </section>
+
+    <section class="card tool" id="plates">
+      <h2>Plate loader</h2>
+      <p class="muted">What goes on each side of a barbell or an adjustable dumbbell handle.</p>
+      <div class="inputs">
+        <label>Target (kg)<input type="number" step="0.5" min="0" data-in="kg" value="22" /></label>
+        <label>Bar / handle
+          <select data-in="bar">
+            <option value="2.5" selected>Dumbbell handle 2.5 kg</option>
+            <option value="2">Dumbbell handle 2 kg</option>
+            <option value="10">EZ bar 10 kg</option>
+            <option value="15">Barbell 15 kg</option>
+            <option value="20">Barbell 20 kg</option>
+          </select>
+        </label>
+      </div>
+      <fieldset>
+        <legend class="small-legend">Plates you own</legend>
+        <div class="chips" data-in="plates">
+          {[25, 20, 15, 10, 5, 2.5, 1.25, 0.5].map((p) => <button type="button" class="chip" aria-pressed={p <= 5 ? 'true' : 'false'} data-plate={p}>{p}</button>)}
+        </div>
+      </fieldset>
+      <div data-out="plates" class="plate-out"></div>
+    </section>
+  </div>
+</Page>
+
+<script>
+  import { e1rm, roundTo, fmtKg, esc } from '../scripts/store';
+
+  const num = (root: HTMLElement, k: string) => Number(root.querySelector<HTMLInputElement>(`[data-in="${k}"]`)!.value) || 0;
+  const out = (root: HTMLElement, k: string) => root.querySelector<HTMLElement>(`[data-out="${k}"]`)!;
+
+  // ---- 1RM: average of Epley and Brzycki
+  const orm = document.getElementById('orm')!;
+  function calcOrm() {
+    const kg = num(orm, 'kg');
+    const reps = Math.min(20, num(orm, 'reps'));
+    if (!kg || !reps) return;
+    const brzycki = reps === 1 ? kg : kg * (36 / (37 - reps));
+    const max = (e1rm(kg, reps) + brzycki) / 2;
+    out(orm, 'max').textContent = fmtKg(Math.round(max * 2) / 2);
+    const rows = [1, 3, 5, 6, 8, 10, 12, 15].map((r) => {
+      const pct = 1 / ((1 + r / 30 + 36 / (37 - r)) / 2);
+      return `<tr><td>${r}</td><td>${Math.round(pct * 100)}%</td><td>${fmtKg(Math.round(max * pct * 2) / 2)} kg</td></tr>`;
+    });
+    out(orm, 'table').innerHTML = rows.join('');
+  }
+  orm.addEventListener('input', calcOrm);
+  calcOrm();
+
+  // ---- warm-up ramp
+  const wu = document.getElementById('warmup')!;
+  function calcWarmup() {
+    const kg = num(wu, 'kg');
+    const step = num(wu, 'step') || 2;
+    const ramp = [
+      [0.4, 10],
+      [0.6, 6],
+      [0.8, 3],
+      [0.9, 1],
+    ] as const;
+    const sets = ramp
+      .map(([p, r]) => ({ kg: Math.max(step, roundTo(kg * p, step)), r, p }))
+      .filter((s, i, a) => s.kg < kg && (i === 0 || s.kg !== a[i - 1].kg));
+    out(wu, 'sets').innerHTML = sets.length
+      ? sets.map((s) => `<li><strong>${fmtKg(s.kg)} kg</strong> × ${s.r} <span class="muted">(${Math.round(s.p * 100)}%)</span></li>`).join('') + `<li class="work"><strong>${fmtKg(kg)} kg</strong> — working sets</li>`
+      : '<li class="muted">Light enough to go straight in.</li>';
+  }
+  wu.addEventListener('input', calcWarmup);
+  calcWarmup();
+
+  // ---- plate loader: greedy per side using the plates owned (assumes pairs)
+  const pl = document.getElementById('plates')!;
+  function calcPlates() {
+    const target = num(pl, 'kg');
+    const bar = num(pl, 'bar');
+    const owned = [...pl.querySelectorAll<HTMLButtonElement>('[data-plate][aria-pressed="true"]')].map((b) => Number(b.dataset.plate)).sort((a, b) => b - a);
+    let side = (target - bar) / 2;
+    const o = out(pl, 'plates');
+    if (side < 0) {
+      o.innerHTML = `<p class="muted">That's lighter than the ${fmtKg(bar)} kg ${bar < 10 ? 'handle' : 'bar'} on its own.</p>`;
+      return;
+    }
+    const load: number[] = [];
+    for (const p of owned) {
+      while (side >= p - 1e-9) {
+        load.push(p);
+        side -= p;
+      }
+    }
+    const actual = bar + load.reduce((a, b) => a + b, 0) * 2;
+    o.innerHTML = `
+      <p class="big">${load.length ? load.map((p) => `<span class="plate" style="--h:${28 + Math.min(p, 25) * 2.4}px">${fmtKg(p)}</span>`).join('') : '<span class="muted">Nothing — just the bar.</span>'} <small>each side</small></p>
+      ${Math.abs(actual - target) > 1e-9 ? `<p class="muted">Closest you can make: <strong>${fmtKg(actual)} kg</strong>.</p>` : `<p class="muted">Total ${esc(fmtKg(actual))} kg.</p>`}`;
+  }
+  pl.addEventListener('input', calcPlates);
+  pl.addEventListener('change', calcPlates);
+  pl.querySelector('[data-in="plates"]')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-plate]');
+    if (!b) return;
+    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    calcPlates();
+  });
+  calcPlates();
+</script>
+
+<style>
+  .tools { display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
+  .tool h2 { font-size: 1.5rem; }
+  .tool > .muted { margin: 6px 0 16px; font-size: 15px; }
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .inputs label { display: grid; gap: 6px; }
+  .inputs input, .inputs select { width: 100%; }
+  .big { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; margin: 8px 0 12px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+  .big small { font-family: var(--font-body); font-weight: 400; font-size: 15px; color: var(--muted); margin-left: 6px; }
+  .ramp { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+  .ramp :global(.work) { color: var(--accent); }
+  .small-legend { font-family: var(--font-body); font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .plate-out :global(.plate) {
+    display: inline-grid; place-items: center;
+    min-width: 34px; height: var(--h); padding: 0 6px;
+    font-size: 14px; font-family: var(--font-body); font-weight: 700;
+    background: var(--panel-2); border: 2px solid var(--accent); color: var(--text);
+    border-radius: 0;
+  }
+  .plate-out :global(p) { margin: 0 0 8px; }
+  fieldset { margin-bottom: 12px; }
+</style>
