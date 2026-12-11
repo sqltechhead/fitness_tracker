@@ -1,0 +1,177 @@
+---
+import Page from '../../../layouts/Page.astro';
+import { getPlans, getExercises, GOAL_LABELS } from '../../../lib/data';
+import { url, SITE } from '../../../lib/site';
+
+export async function getStaticPaths() {
+  const plans = await getPlans();
+  return plans.map((p) => ({ params: { slug: p.id }, props: { plan: p } }));
+}
+const { plan } = Astro.props;
+const d = plan.data;
+const exercises = new Map((await getExercises()).map((e) => [e.id, e]));
+
+// Expand phases ("1-4", "5") into one entry per week for the strip
+function weeksOf(range: string): number[] {
+  const [a, b] = range.split(/\s*[-–]\s*/).map(Number);
+  return Array.from({ length: (b || a) - a + 1 }, (_, i) => a + i);
+}
+const weekPhase = new Map<number, number>();
+d.phases.forEach((ph, i) => weeksOf(ph.weeks).forEach((w) => weekPhase.set(w, i)));
+const weeks = Array.from({ length: d.weeks }, (_, i) => i + 1).map((w) => ({
+  n: w,
+  deload: d.deloads.includes(w),
+  phase: weekPhase.get(w),
+}));
+// Colour per phase, skipping deloads (they're always grey)
+let c = 0;
+const phaseClass = d.phases.map((ph) => (/deload/i.test(ph.name) ? 'phd' : `ph${c++ % 4}`));
+const totalSets = d.days.map((day) => day.exercises.reduce((n, x) => n + x.sets, 0));
+const editUrl = `${SITE.github}/edit/${SITE.branch}/${SITE.plansPath}/${plan.id}.yaml`;
+---
+<Page title={d.title} lede={d.summary}>
+  <div class="meta">
+    <ul class="chips">
+      <li class="chip chip-accent">{GOAL_LABELS[d.goal]}</li>
+      <li class="chip">{d.level}</li>
+      <li class="chip">{d.daysPerWeek} days / week</li>
+      <li class="chip">{d.weeks} weeks</li>
+      {d.minutes && <li class="chip">~{d.minutes} min</li>}
+      {d.equipment.map((e) => <li class="chip">{e}</li>)}
+    </ul>
+    <div class="btn-row no-print">
+      <a class="btn btn-primary lift" href={url(`plans/${plan.id}/day-1/`)}>Start day 1</a>
+      <a class="btn lift" href={url(`planner/?from=${plan.id}`)}>Customise in planner</a>
+      <button class="btn btn-ghost" onclick="window.print()">Print</button>
+    </div>
+  </div>
+
+  <section class="block">
+    <h2 class="h2">The {d.weeks} weeks</h2>
+    <ol class="strip" style={`--n:${d.weeks}`}>
+      {weeks.map((w) => (
+        <li class:list={['wk', { deload: w.deload }, !w.deload && w.phase !== undefined && phaseClass[w.phase]]}>
+          <span class="wk-n">W{w.n}</span>
+          <span class="wk-label">{w.deload ? 'Deload' : w.phase !== undefined ? d.phases[w.phase].name : ''}</span>
+        </li>
+      ))}
+    </ol>
+    {d.phases.length > 0 && (
+      <dl class="phases">
+        {d.phases.map((ph, i) => (
+          <div class:list={['phase', phaseClass[i]]}>
+            <dt><span class="swatch" aria-hidden="true"></span>Week{ph.weeks.includes('-') ? 's' : ''} {ph.weeks} · {ph.name}</dt>
+            <dd>{ph.detail}</dd>
+          </div>
+        ))}
+      </dl>
+    )}
+    <div class="card progression">
+      <p class="eyebrow">How to progress</p>
+      <p>{d.progression}</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2 class="h2">The sessions</h2>
+    <div class="days">
+      {d.days.map((day, i) => (
+        <section class="card day">
+          <div class="day-head">
+            <div>
+              <p class="eyebrow">Day {i + 1} · {totalSets[i]} sets</p>
+              <h3>{day.name}</h3>
+              {day.focus && <p class="muted focus">{day.focus}</p>}
+            </div>
+            <a class="btn btn-sm lift no-print go" href={url(`plans/${plan.id}/day-${i + 1}/`)}>▶ Workout</a>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Exercise</th><th>Sets × reps</th><th>RIR</th><th>Rest</th></tr></thead>
+              <tbody>
+                {day.exercises.map((x) => {
+                  const ex = exercises.get(x.exercise.id);
+                  return (
+                    <tr>
+                      <td>
+                        <a href={url(`exercises/${x.exercise.id}/`)}>{ex?.data.name ?? x.exercise.id}</a>
+                        {x.notes && <div class="note">{x.notes}</div>}
+                      </td>
+                      <td class="nowrap">{x.sets} × {x.reps}</td>
+                      <td>{x.rir ?? '–'}</td>
+                      <td>{x.rest}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {day.finisher && <p class="finisher"><strong>Finisher:</strong> {day.finisher}</p>}
+        </section>
+      ))}
+    </div>
+  </section>
+
+  <p class="source muted no-print">
+    This plan is <code>{SITE.plansPath}/{plan.id}.yaml</code> · <a href={editUrl}>Edit on GitHub</a>
+  </p>
+</Page>
+
+<style>
+  .meta { display: flex; flex-direction: column; gap: 20px; }
+  .block { margin-top: 48px; }
+  .h2 { font-size: clamp(2rem, 4vw, 2.8rem); margin-bottom: 20px; }
+
+  /* Week strip */
+  .strip {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px;
+  }
+  @media (max-width: 700px) { .strip { grid-template-columns: repeat(min(var(--n), 5), minmax(0, 1fr)); } }
+  .wk {
+    min-height: 78px; padding: 8px 8px 10px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    background: var(--panel); border: 2px solid var(--line-soft);
+  }
+  .wk-n { font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 1; }
+  .wk-label { font-family: var(--font-display); font-weight: 600; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  .ph0 { --ph: var(--accent); }
+  .ph1 { --ph: #ffb020; }
+  .ph2 { --ph: #4cc9f0; }
+  .ph3 { --ph: #b388ff; }
+  .phd { --ph: var(--muted); }
+  .wk[class*='ph'] { border-top: 6px solid var(--ph); }
+  .wk.deload {
+    border-color: var(--line-soft); border-top: 6px solid var(--muted);
+    background: repeating-linear-gradient(-45deg, var(--panel) 0 8px, var(--panel-2) 8px 16px);
+  }
+  .wk.deload .wk-label { color: var(--text-2); }
+
+  .phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 24px; margin: 20px 0 24px; }
+  .phase dt { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .swatch { width: 14px; height: 14px; background: var(--ph); flex: none; }
+  .phase dd { margin: 4px 0 0; color: var(--text-2); font-size: 16px; }
+
+  .progression { max-width: 860px; border-style: dashed; }
+  .progression p:last-child { margin: 6px 0 0; color: var(--text-2); }
+  .progression .eyebrow { margin: 0; }
+
+  .days { display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
+  .day-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .day h3 { font-size: 2rem; }
+  .day .eyebrow { margin: 0 0 4px; }
+  .focus { margin: 4px 0 0; }
+  .go { background: var(--go); border-color: var(--go); color: var(--black); white-space: nowrap; }
+  .go:hover { color: var(--black); }
+  .table { margin-top: 16px; }
+  .table a { font-weight: 700; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+  .note { font-size: 14px; color: var(--muted); }
+  .nowrap { white-space: nowrap; }
+  .finisher { margin: 16px 0 0; font-size: 16px; color: var(--text-2); }
+  .source { margin-top: 40px; font-size: 15px; }
+  .source code { background: var(--panel); padding: 2px 6px; font-size: 14px; }
+  @media print {
+    .wk[class*='ph'], .wk.deload { border-color: #999; }
+    .phases, .wk-n { color: #000; }
+  }
+</style>

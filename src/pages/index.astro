@@ -1,55 +1,45 @@
 ---
 import Base from '../layouts/Base.astro';
 import PlanCard from '../components/PlanCard.astro';
-import Catalogue from '../components/Catalogue.astro';
 import { getPlans } from '../lib/data';
 import { getCollection } from 'astro:content';
 import { url } from '../lib/site';
 
-const plans = (await getPlans()).slice(0, 3);
+const plans = (await getPlans()).slice(0, 6);
 const guides = (await getCollection('guides')).sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99));
 ---
 <Base>
-  <Catalogue />
   <section class="hero">
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow">Garage gym training log</p>
-        <h1>Train.<br />Track.<br /><span class="red">Progress.</span></h1>
+        <p class="eyebrow">Garage gym training plans</p>
+        <h1>Plan.<br />Train.<br /><span class="red">Progress.</span></h1>
         <p class="lede">
-          Plans built round the kit you've got, a planner to make your own, and a log that tells you when it's time to go up a weight.
+          A library of training plans built round the kit you've got, a planner that writes new ones, and a workout mode to follow them in the garage.
         </p>
         <div class="btn-row">
-          <a class="btn btn-primary lift" href={url('planner/')}>Build a plan</a>
-          <a class="btn lift" href={url('log/')}>Open the log</a>
+          <a class="btn btn-primary lift" href={url('plans/')}>Browse plans</a>
+          <a class="btn lift" href={url('planner/')}>Build a plan</a>
         </div>
       </div>
-      <figure class="sample" aria-label="Example of a logged exercise">
+      <figure class="sample" aria-label="Example of workout mode">
         <div class="sample-card">
-          <div class="sample-head">
-            <span>Dumbbell Bench Press</span>
-            <span class="stamp">↑ Go up</span>
+          <div class="sample-top"><span>Upper A</span><span class="sample-clock">18:42</span></div>
+          <div class="sample-bar"><i class="d"></i><i class="d"></i><i class="n"></i><i></i><i></i><i></i></div>
+          <p class="sample-eyebrow">Exercise 3 of 7</p>
+          <p class="sample-name">Seated Dumbbell Press</p>
+          <p class="sample-target">3 × 8–12 · RIR 2 · rest 90s</p>
+          <div class="sample-sets">
+            <span class="ok">Set 1<b>✓</b></span>
+            <span class="ok">Set 2<b>✓</b></span>
+            <span>Set 3</span>
           </div>
-          <p class="sample-target">4 × 6–10 · RIR 2 · rest 2m</p>
-          <table>
-            <thead><tr><th>Set</th><th>kg</th><th>Reps</th><th></th></tr></thead>
-            <tbody>
-              <tr><td>1</td><td>24</td><td>10</td><td class="ok">✓</td></tr>
-              <tr><td>2</td><td>24</td><td>10</td><td class="ok">✓</td></tr>
-              <tr><td>3</td><td>24</td><td>10</td><td class="ok">✓</td></tr>
-              <tr><td>4</td><td>24</td><td>10</td><td class="ok">✓</td></tr>
-            </tbody>
-          </table>
-          <p class="sample-next">Next time: <strong>26 kg</strong></p>
+          <div class="sample-rest"><span>Rest</span><strong>1:12</strong></div>
         </div>
-        <figcaption>Example</figcaption>
+        <figcaption>Workout mode</figcaption>
       </figure>
     </div>
     <div class="stripe" aria-hidden="true"></div>
-  </section>
-
-  <section class="container">
-    <div id="active-panel" class="active-panel"></div>
   </section>
 
   <section class="container block">
@@ -65,9 +55,9 @@ const guides = (await getCollection('guides')).sort((a, b) => (a.data.order ?? 9
   <section class="container block how">
     <h2 class="section-title">How it works</h2>
     <ol class="steps">
-      <li class="card"><span class="num">1</span><h3>Pick or build</h3><p>Start from a ready-made plan or tell the planner your days, goal and kit.</p></li>
-      <li class="card"><span class="num">2</span><h3>Train with the log</h3><p>It picks the next session, shows last time's numbers and runs the rest timer.</p></li>
-      <li class="card"><span class="num">3</span><h3>Go up when it says</h3><p>Hit the top of the rep range on every set and it tells you to move up a weight.</p></li>
+      <li class="card"><span class="num">1</span><h3>Pick or build</h3><p>Choose a plan from the library, or tell the planner your days, goal and kit and edit what it writes.</p></li>
+      <li class="card"><span class="num">2</span><h3>Publish it</h3><p>One click opens GitHub with the plan written as a file. Commit it and it's a page on the site.</p></li>
+      <li class="card"><span class="num">3</span><h3>Train with it</h3><p>Workout mode walks you through each session: tick off sets, rest timer, cues for every lift.</p></li>
     </ol>
   </section>
 
@@ -87,52 +77,8 @@ const guides = (await getCollection('guides')).sort((a, b) => (a.data.order ?? 9
   </section>
 </Base>
 
-<script>
-  import { store, catalogue, base, nextDayIndex, planWeek, esc, fmtDate } from '../scripts/store';
-
-  const el = document.getElementById('active-panel')!;
-  const plan = store.activePlan();
-  const sessions = store.sessions();
-  const cat = catalogue();
-  const name = (id: string) => cat.exercises.find((e) => e.id === id)?.name ?? id;
-
-  // Sessions in the last 7 days
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const thisWeek = sessions.filter((s) => s.date >= weekAgo).length;
-  const last = sessions.at(-1);
-
-  if (plan) {
-    const di = nextDayIndex(plan, sessions);
-    const day = plan.days[di];
-    el.innerHTML = `
-      <div class="card active">
-        <div>
-          <p class="eyebrow">Week ${planWeek(plan)} of ${plan.weeks} · ${esc(plan.title)}</p>
-          <h2>Next up: ${esc(day.name)}</h2>
-          <p class="muted">${day.exercises.map((x) => esc(name(x.id))).join(' · ')}</p>
-          <div class="btn-row"><a class="btn btn-primary lift" href="${base()}log/">Start session</a>
-          <a class="btn btn-ghost" href="${base()}plans/">Change plan</a></div>
-        </div>
-        <dl class="stats">
-          <div><dt>This week</dt><dd>${thisWeek} / ${plan.daysPerWeek}</dd></div>
-          <div><dt>Sessions logged</dt><dd>${sessions.length}</dd></div>
-          <div><dt>Last session</dt><dd>${last ? fmtDate(last.date, { day: 'numeric', month: 'short' }) : '–'}</dd></div>
-        </dl>
-      </div>`;
-  } else {
-    el.innerHTML = `
-      <div class="card active empty-active">
-        <div>
-          <p class="eyebrow">No active plan</p>
-          <h2>Pick a plan to get going</h2>
-          <p class="muted">Start one of the plans below or build your own — it'll show up here with your next session.</p>
-        </div>
-      </div>`;
-  }
-</script>
-
 <style>
-  .hero { background: var(--panel); margin-bottom: 48px; }
+  .hero { background: var(--panel); }
   .hero-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -150,51 +96,30 @@ const guides = (await getCollection('guides')).sort((a, b) => (a.data.order ?? 9
   .red { color: var(--accent); }
   .lede { font-size: 21px; color: var(--text-2); max-width: 540px; margin: 0 0 30px; }
   .sample { margin: 0; justify-self: center; width: min(100%, 420px); }
-  .sample-card { background: var(--bg); border: 3px solid var(--line); box-shadow: 10px 10px 0 var(--accent); padding: 22px; }
-  .sample-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: var(--font-display); font-weight: 800; font-size: 24px; text-transform: uppercase; line-height: 1; }
-  .stamp { color: var(--black); background: var(--go); border: 2px solid var(--line); padding: 4px 10px; font-size: 17px; white-space: nowrap; }
-  .sample-target { margin: 8px 0 14px; color: var(--accent-ink); font-weight: 700; font-size: 16px; }
-  .sample table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .sample th { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 13px; letter-spacing: 0.06em; color: var(--muted); text-align: left; padding: 0 8px 6px; border-bottom: 3px solid var(--line); }
-  .sample td { padding: 8px; border-bottom: 1px solid var(--line-soft); font-weight: 700; font-size: 20px; }
-  .sample td:first-child { color: var(--muted); font-size: 16px; }
-  .sample .ok { text-align: center; color: var(--black); background: var(--go); border: 2px solid var(--line); width: 44px; font-size: 18px; }
-  .sample-next { margin: 14px 0 0; font-size: 17px; }
-  .sample-next strong { font-family: var(--font-display); font-size: 24px; }
+  .sample-card { background: var(--bg); border: 3px solid var(--line); box-shadow: 10px 10px 0 var(--accent); }
+  .sample-top { display: flex; justify-content: space-between; padding: 12px 18px; background: var(--black); font-family: var(--font-display); font-weight: 800; font-size: 20px; text-transform: uppercase; }
+  .sample-clock { color: var(--go); }
+  .sample-bar { display: flex; gap: 3px; height: 7px; background: var(--black); }
+  .sample-bar i { flex: 1; background: var(--line-soft); }
+  .sample-bar i.d { background: var(--go); }
+  .sample-bar i.n { background: var(--accent); }
+  .sample-eyebrow { margin: 18px 18px 4px; font-family: var(--font-display); font-weight: 600; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
+  .sample-name { margin: 0 18px; font-family: var(--font-display); font-weight: 800; font-size: 40px; line-height: 0.95; text-transform: uppercase; }
+  .sample-target { margin: 10px 18px 16px; color: var(--text-2); font-weight: 700; font-size: 16px; }
+  .sample-sets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 18px 18px; }
+  .sample-sets span { position: relative; min-height: 70px; padding: 8px 10px; border: 3px solid var(--line); font-family: var(--font-display); font-weight: 800; font-size: 18px; text-transform: uppercase; }
+  .sample-sets .ok { background: var(--go); border-color: var(--go); color: var(--black); }
+  .sample-sets b { position: absolute; right: 8px; top: 4px; font-size: 22px; }
+  .sample-rest { display: flex; align-items: center; gap: 12px; margin: 0 18px 18px; padding: 8px 14px; border: 3px solid var(--accent); background: var(--panel-2); }
+  .sample-rest span { font-family: var(--font-display); text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .sample-rest strong { font-family: var(--font-display); font-size: 30px; font-weight: 800; line-height: 1; }
   figcaption { margin-top: 18px; font-size: 13px; color: var(--muted); text-align: right; }
   @media (max-width: 860px) {
     .hero-grid { grid-template-columns: 1fr; padding-top: 32px; }
   }
 
-  .active-panel :global(.active) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 24px;
-    align-items: center;
-    background: var(--black);
-    color: #fff;
-    border-color: var(--accent);
-    box-shadow: 8px 8px 0 var(--accent);
-  }
-  .active-panel :global(.empty-active) { grid-template-columns: 1fr; background: var(--panel); color: var(--text); box-shadow: none; }
-  .active-panel :global(h2) { font-size: clamp(2.2rem, 5vw, 3.2rem); margin: 6px 0 10px; }
-  .active-panel :global(.active .eyebrow) { color: var(--go); }
-  .active-panel :global(.active .muted) { color: #c9cad0; }
-  .active-panel :global(.empty-active .muted) { color: var(--muted); }
-  .active-panel :global(.active .btn-primary) { background: var(--accent); border-color: var(--accent); color: var(--black); box-shadow: 5px 5px 0 #fff; }
-  .active-panel :global(.active .btn-ghost) { color: #fff; border-color: #fff; }
-  .active-panel :global(.muted) { margin: 0 0 18px; }
-  .active-panel :global(.eyebrow) { margin: 0; }
-  .active-panel :global(.stats) { display: grid; gap: 14px; margin: 0; min-width: 180px; }
-  .active-panel :global(.stats dt) { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; font-size: 14px; color: #c9cad0; }
-  .active-panel :global(.stats dd) { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 40px; line-height: 1; color: var(--go); }
-  @media (max-width: 700px) {
-    .active-panel :global(.active) { grid-template-columns: 1fr; }
-    .active-panel :global(.stats) { grid-template-columns: repeat(3, 1fr); min-width: 0; }
-    .active-panel :global(.stats dd) { font-size: 20px; }
-  }
 
-  .block { padding-top: 72px; }
+  .block { padding-top: 64px; }
   .block-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 24px; gap: 16px; }
   .block-head a { font-weight: 700; }
   .section-title { margin-bottom: 24px; }

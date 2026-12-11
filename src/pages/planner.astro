@@ -2,6 +2,7 @@
 import Page from '../layouts/Page.astro';
 import Catalogue from '../components/Catalogue.astro';
 import { EQUIPMENT } from '../content.config';
+import { SITE } from '../lib/site';
 ---
 <Page title="Planner" lede="Tell it your days, goal and kit. It builds a plan from the exercise library — then change anything you like.">
   <Catalogue />
@@ -44,7 +45,7 @@ import { EQUIPMENT } from '../content.config';
       <button class="btn btn-primary lift" type="submit">Build my plan</button>
     </form>
 
-    <section id="editor" class="editor" hidden>
+    <section id="editor" class="editor" hidden data-repo={SITE.repo} data-branch={SITE.branch} data-path={SITE.plansPath}>
       <div class="card plan-head">
         <label for="title" class="sr-only">Plan name</label>
         <input id="title" class="title-input" />
@@ -55,13 +56,15 @@ import { EQUIPMENT } from '../content.config';
         <label for="progression">How to progress</label>
         <textarea id="progression" rows="3"></textarea>
         <div class="btn-row no-print">
-          <button class="btn btn-primary lift" id="start">Start this plan</button>
-          <button class="btn" id="save">Save to my plans</button>
-          <button class="btn btn-ghost" id="yaml">Download YAML</button>
+          <button class="btn btn-primary lift" id="publish">Publish to site</button>
+          <button class="btn" id="yaml">Download YAML</button>
           <button class="btn btn-ghost" id="copy">Copy YAML</button>
           <button class="btn btn-ghost" onclick="window.print()">Print</button>
         </div>
-        <p class="hint muted no-print">YAML drops straight into <code>src/content/plans/</code> if you want the plan to be part of the site.</p>
+        <p class="hint muted no-print">
+          <strong>Publish</strong> opens GitHub with the plan already written into <code>{SITE.plansPath}/</code>.
+          Click <em>Commit changes</em> and it's live on the site a couple of minutes later.
+        </p>
       </div>
       <div id="days" class="days"></div>
     </section>
@@ -69,7 +72,7 @@ import { EQUIPMENT } from '../content.config';
 </Page>
 
 <script>
-  import { store, catalogue, base, esc, startPlan, toast, download, planToYaml, slugify, type ClientPlan } from '../scripts/store';
+  import { catalogue, esc, toast, download, planToYaml, slugify, type ClientPlan } from '../scripts/util';
   import { generatePlan, canDo, prescribe, type PlannerInput } from '../scripts/generate';
 
   const cat = catalogue();
@@ -80,7 +83,7 @@ import { EQUIPMENT } from '../content.config';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   let plan: ClientPlan | null = null;
-  const kit = new Set(store.settings().equipment.filter((e) => e !== 'bodyweight'));
+  const kit = new Set(['dumbbells', 'bench']);
 
   // ---- kit chips
   document.querySelectorAll<HTMLButtonElement>('#kit [data-eq]').forEach((b) => b.setAttribute('aria-pressed', String(kit.has(b.dataset.eq!))));
@@ -90,7 +93,6 @@ import { EQUIPMENT } from '../content.config';
     const eq = b.dataset.eq!;
     kit.has(eq) ? kit.delete(eq) : kit.add(eq);
     b.setAttribute('aria-pressed', String(kit.has(eq)));
-    store.setSettings({ ...store.settings(), equipment: [...kit, 'bodyweight'] });
   });
 
   function readInput(): PlannerInput {
@@ -215,20 +217,24 @@ import { EQUIPMENT } from '../content.config';
   $('progression').addEventListener('input', (e) => plan && (plan.progression = (e.target as HTMLTextAreaElement).value));
 
   // ---- actions
-  function ensureMine(): ClientPlan {
-    if (plan!.source !== 'mine') plan = { ...plan!, id: 'my-' + slugify(plan!.title) + '-' + Date.now().toString(36), source: 'mine' };
-    return plan!;
-  }
-  $('save').addEventListener('click', () => {
-    store.savePlan(ensureMine());
-    toast('Saved to My plans');
-  });
-  $('start').addEventListener('click', () => {
-    const p = ensureMine();
-    store.savePlan(p);
-    startPlan(p);
-    toast(`${p.title} is now your active plan`);
-    setTimeout(() => (location.href = base() + 'log/'), 900);
+  // GitHub's "new file" page accepts a file name and contents in the URL, so the plan
+  // can be committed straight from the browser with no server in between.
+  $('publish').addEventListener('click', async () => {
+    if (!plan) return;
+    const { repo, branch, path } = editor.dataset;
+    const file = `${path}/${slugify(plan.title)}.yaml`;
+    const yaml = planToYaml(plan);
+    const base = `https://github.com/${repo}/new/${branch}?filename=${encodeURIComponent(file)}`;
+    const href = `${base}&value=${encodeURIComponent(yaml)}`;
+    // Very long URLs get refused, so big plans go via the clipboard instead
+    if (href.length < 7000) return void window.open(href, '_blank', 'noopener');
+    try {
+      await navigator.clipboard.writeText(yaml);
+      toast('Plan copied — paste it into the GitHub page that opens');
+    } catch {
+      toast('Plan too big for one link — use Download YAML and upload it on GitHub');
+    }
+    window.open(base, '_blank', 'noopener');
   });
   $('yaml').addEventListener('click', () => plan && download(slugify(plan.title) + '.yaml', planToYaml(plan), 'text/yaml'));
   $('copy').addEventListener('click', async () => {
@@ -244,10 +250,10 @@ import { EQUIPMENT } from '../content.config';
   // ---- ?from=<plan id> loads an existing plan for editing
   const from = new URLSearchParams(location.search).get('from');
   if (from) {
-    const found = store.savedPlans().find((p) => p.id === from) ?? cat.plans.find((p) => p.id === from);
+    const found = cat.plans.find((p) => p.id === from);
     if (found) {
       plan = structuredClone(found);
-      if (plan.source === 'site') plan.title = plan.title + ' (my version)';
+      plan.title = plan.title + ' (my version)';
       const set = (name: string, v: string | number) => {
         const r = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${v}"]`);
         if (r) r.checked = true;

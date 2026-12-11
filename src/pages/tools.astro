@@ -53,7 +53,7 @@ import Page from '../layouts/Page.astro';
 </Page>
 
 <script>
-  import { e1rm, roundTo, fmtKg, esc } from '../scripts/store';
+  import { e1rm, roundTo, fmtKg, esc } from '../scripts/util';
 
   const num = (root: HTMLElement, k: string) => Number(root.querySelector<HTMLInputElement>(`[data-in="${k}"]`)!.value) || 0;
   const out = (root: HTMLElement, k: string) => root.querySelector<HTMLElement>(`[data-out="${k}"]`)!;

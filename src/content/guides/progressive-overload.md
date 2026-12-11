@@ -21,7 +21,7 @@ Use **reps first, then weight**:
 3. Each session, try to add a rep or two to some sets.
 4. When **every set** reaches the top of the range, move up to the next dumbbell and drop back to the bottom of the range.
 
-The log does this check for you: when you hit the top of the range on every set it marks the exercise **↑ go up next time**.
+Plans on this site give a rep range for every exercise, so it’s easy to check after each session whether every set reached the top of the range.
 
 ## Deloads
 

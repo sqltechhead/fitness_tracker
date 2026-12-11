@@ -1,33 +1,36 @@
 ---
 title: How this site works
 date: 2026-12-11
-summary: Plans, the planner, the log and where your data lives.
+summary: Plans live in the repo, the planner writes new ones, and workout mode helps you follow them.
 tags: [site]
 order: 1
 ---
 
-This site does three jobs: it holds **training plans**, it helps you **build new ones**, and it lets you **log every session** so you know what to lift next time.
+Every plan on this site is a YAML file in the GitHub repo. The site is built from those files, so the plans are version-controlled like code: you can see every change, roll one back, or edit a plan straight on GitHub.
 
-## The workflow
+## Getting a new plan onto the site
 
-1. **Pick or build a plan.** Use one of the [ready-made plans](../../plans/) or open the [planner](../../planner/), choose your days, goal and kit, and tweak the exercises.
-2. **Start it.** Press *Start this plan*. It becomes your active plan and shows up on the home page and in the log.
-3. **Train with the log open.** The [log](../../log/) picks the next day in the rotation, shows what you lifted last time and suggests whether to go up.
-4. **Review.** The progress charts plot your estimated one-rep max for each lift and your bodyweight over time.
+1. Open the [planner](../../planner/) and choose your goal, days a week, session length, experience and kit.
+2. Edit what it builds: swap exercises, change sets and reps, rename the days, set the number of weeks.
+3. Press **Publish to site**. GitHub opens with a new file in `src/content/plans/` and the plan already written into it.
+4. Click **Commit changes**. GitHub Actions rebuilds the site, and the plan has its own page a couple of minutes later.
 
-## Where your data lives
-
-Logged sessions, bodyweight and saved plans are stored **in your browser** on the device you use. Nothing leaves it. That means:
-
-| Situation | What to do |
-|---|---|
-| Training on your phone, planning on your laptop | Export a backup from the log on one device, import it on the other |
-| Clearing browser data | Export a backup first |
-| Want a plan to be part of the site for good | Export it as YAML from the planner and commit it to `src/content/plans/` |
-
-> Plans committed to the repo appear on the Plans page for everyone, render with full exercise detail, and are version-controlled like the rest of the site.
+> If you'd rather start from an existing plan, open it and press **Customise in planner**. Publishing then makes a new plan next to the original, which stays as it was.
 {: .prompt-tip }
+
+## Training with a plan
+
+Each plan page shows the whole block week by week: what each phase is for and which weeks are deloads. Every day has a **▶ Workout** button, which opens workout mode:
+
+| In workout mode | What happens |
+|---|---|
+| One exercise at a time | Big text you can read from across the garage, with the set-up cues underneath |
+| Tap a set when it's done | The rest timer starts. On the last set it moves on to the next exercise |
+| Screen stays on | Supported phones won't dim while the page is open |
+| Arrow keys / Back and Next | Skip around if the bench is taken |
+
+Nothing is saved. Workout mode keeps no record of what you lift, so if you want a history, use Garmin or a notebook.
 
 ## Adding exercises
 
-Every exercise is a Markdown file in `src/content/exercises/`. The file name is the id the plans use. Copy an existing one, change the frontmatter and the cues, and the planner will pick it up on the next build.
+Every exercise is a Markdown file in `src/content/exercises/`, and the file name is the id that plans use. Copy an existing one, change the details and the cues, and the planner will use it from the next build. Workout mode shows the steps under its **The rep** heading.

@@ -54,6 +54,9 @@ const plans = defineCollection({
     minutes: z.number().int().optional(),
     equipment: z.array(z.enum(EQUIPMENT)),
     progression: z.string(),
+    // Week-by-week shape, shown as a strip on the plan page
+    phases: z.array(z.object({ weeks: z.string(), name: z.string(), detail: z.string() })).default([]),
+    deloads: z.array(z.number().int()).default([]),
     featured: z.boolean().default(false),
     created: z.coerce.date().optional(),
     days: z.array(

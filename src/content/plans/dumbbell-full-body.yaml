@@ -9,6 +9,9 @@ equipment: [dumbbells, bench, bodyweight]
 progression: >-
   Add a rep each session until you reach the top of the range on all sets, then go up a dumbbell.
   Rest a day between sessions (Mon / Wed / Fri works well).
+phases:
+  - { weeks: "1-2", name: "Learn", detail: "Light enough to own every rep. Film a set or two to check form." }
+  - { weeks: "3-8", name: "Progress", detail: "Add a rep each session; go up a dumbbell when every set hits the top of the range." }
 days:
   - name: Day 1
     exercises:

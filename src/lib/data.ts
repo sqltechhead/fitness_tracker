@@ -60,7 +60,6 @@ export function toClientPlan(p: Plan) {
   const d = p.data;
   return {
     id: p.id,
-    source: 'site' as const,
     title: d.title,
     summary: d.summary,
     goal: d.goal,
@@ -70,6 +69,8 @@ export function toClientPlan(p: Plan) {
     minutes: d.minutes,
     equipment: d.equipment,
     progression: d.progression,
+    phases: d.phases,
+    deloads: d.deloads,
     days: d.days.map((day) => ({
       name: day.name,
       focus: day.focus,

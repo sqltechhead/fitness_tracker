@@ -1,76 +1,62 @@
 ---
 import Page from '../../layouts/Page.astro';
 import PlanCard from '../../components/PlanCard.astro';
-import Catalogue from '../../components/Catalogue.astro';
-import { getPlans } from '../../lib/data';
+import { getPlans, GOAL_LABELS } from '../../lib/data';
 import { url } from '../../lib/site';
 const plans = await getPlans();
+const goals = Object.keys(GOAL_LABELS).filter((g) => plans.some((p) => p.data.goal === g));
+const days = [...new Set(plans.map((p) => p.data.daysPerWeek))].sort();
 ---
-<Page title="Plans" lede="Ready-made plans, plus any you've built and saved in the planner.">
-  <Catalogue />
-  <div class="grid">
-    {plans.map((p) => <PlanCard plan={p} />)}
-  </div>
-
-  <section class="mine">
-    <div class="head">
-      <h2 class="section-title">My plans</h2>
-      <a class="btn btn-primary btn-sm lift" href={url('planner/')}>+ New plan</a>
+<Page title="Plans" lede={`${plans.length} plans, each one a YAML file in the repo. Open one to see it week by week, print it, or start a workout.`}>
+  <div class="filters no-print">
+    <div class="chips" id="goal" role="group" aria-label="Filter by goal">
+      <button class="chip" aria-pressed="true" data-goal="">All goals</button>
+      {goals.map((g) => <button class="chip" aria-pressed="false" data-goal={g}>{GOAL_LABELS[g]}</button>)}
     </div>
-    <div id="my-plans"></div>
-  </section>
+    <div class="chips" id="days" role="group" aria-label="Filter by days a week">
+      <button class="chip" aria-pressed="true" data-days="">Any days</button>
+      {days.map((d) => <button class="chip" aria-pressed="false" data-days={d}>{d} days</button>)}
+    </div>
+    <a class="btn btn-primary btn-sm lift" href={url('planner/')}>+ Build a new plan</a>
+  </div>
+  <div class="grid" id="list">
+    {plans.map((p) => (
+      <div class="item" data-goal={p.data.goal} data-days={p.data.daysPerWeek}><PlanCard plan={p} /></div>
+    ))}
+  </div>
+  <p class="empty" id="none" hidden>No plans match. <a href={url('planner/')}>Build one</a>.</p>
 </Page>
 
 <script>
-  import { store, base, esc, startPlan, toast, fmtDate } from '../../scripts/store';
-
-  const el = document.getElementById('my-plans')!;
-  function render() {
-    const mine = store.savedPlans();
-    const active = store.activePlan();
-    if (!mine.length) {
-      el.innerHTML = `<p class="empty">Nothing saved yet. Plans you save from the <a href="${base()}planner/">planner</a> live here, in this browser.</p>`;
-      return;
+  let goal = '';
+  let days = '';
+  const items = [...document.querySelectorAll<HTMLElement>('.item')];
+  function apply() {
+    let n = 0;
+    for (const i of items) {
+      const ok = (!goal || i.dataset.goal === goal) && (!days || i.dataset.days === days);
+      i.hidden = !ok;
+      if (ok) n++;
     }
-    el.innerHTML = `<div class="grid">${mine
-      .map(
-        (p) => `
-      <div class="card mine-card">
-        <p class="eyebrow">${p.daysPerWeek} days / week · ${p.weeks} weeks${active?.id === p.id ? ' · <span class="chip chip-mint">Active</span>' : ''}</p>
-        <h3>${esc(p.title)}</h3>
-        <p class="muted">${p.days.map((d) => esc(d.name)).join(' · ')}</p>
-        <p class="muted small">Saved ${p.updatedAt ? fmtDate(p.updatedAt) : ''}</p>
-        <div class="btn-row">
-          <button class="btn btn-primary btn-sm" data-start="${esc(p.id)}">Start</button>
-          <a class="btn btn-sm btn-ghost" href="${base()}planner/?from=${encodeURIComponent(p.id)}">Edit</a>
-          <button class="btn btn-sm btn-danger" data-delete="${esc(p.id)}">Delete</button>
-        </div>
-      </div>`,
-      )
-      .join('')}</div>`;
+    document.getElementById('none')!.hidden = n > 0;
   }
-  el.addEventListener('click', (e) => {
-    const t = e.target as HTMLElement;
-    const start = t.closest<HTMLElement>('[data-start]')?.dataset.start;
-    const del = t.closest<HTMLElement>('[data-delete]')?.dataset.delete;
-    if (start) {
-      const p = store.savedPlans().find((x) => x.id === start);
-      if (p) { startPlan(p); toast(`Started ${p.title}`); render(); }
-    }
-    if (del && confirm('Delete this plan? Logged sessions are kept.')) {
-      store.deletePlan(del);
-      render();
-    }
-  });
-  render();
+  for (const [id, key] of [['goal', 'goal'], ['days', 'days']] as const) {
+    document.getElementById(id)!.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!b) return;
+      const v = b.dataset[key]!;
+      if (key === 'goal') goal = v;
+      else days = v;
+      document.querySelectorAll(`#${id} .chip`).forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+      apply();
+    });
+  }
 </script>
 
 <style>
-  .mine { margin-top: 64px; }
-  .head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
-  .head .section-title { margin: 0; }
-  #my-plans :global(.mine-card h3) { font-size: 1.4rem; margin: 6px 0; }
-  #my-plans :global(.mine-card p) { margin: 0 0 8px; }
-  #my-plans :global(.small) { font-size: 14px; }
-  #my-plans :global(.btn-row) { margin-top: 14px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 28px; }
+  .filters .btn { margin-left: auto; }
+  .item { display: grid; }
+  .item[hidden] { display: none; }
+  .empty a { color: var(--text); }
 </style>

@@ -7,8 +7,10 @@ import { SITE, url } from '../lib/site';
 interface Props {
   title?: string;
   description?: string;
+  /** No header or footer: used by workout mode */
+  bare?: boolean;
 }
-const { title, description = SITE.description } = Astro.props;
+const { title, description = SITE.description, bare = false } = Astro.props;
 const fullTitle = title ? `${title} | ${SITE.title}` : `${SITE.title} — ${SITE.tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
@@ -30,11 +32,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="sitemap" href={url('sitemap-index.xml')} />
   </head>
   <body data-base={url()}>
-    <a href="#main" class="sr-only">Skip to content</a>
-    <Header />
+    {!bare && <a href="#main" class="sr-only">Skip to content</a>}
+    {!bare && <Header />}
     <main id="main">
       <slot />
     </main>
-    <Footer />
+    {!bare && <Footer />}
   </body>
 </html>

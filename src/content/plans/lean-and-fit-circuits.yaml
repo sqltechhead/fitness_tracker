@@ -9,6 +9,9 @@ equipment: [dumbbells, bench, bodyweight]
 progression: >-
   Keep the weights heavy — the goal of lifting while leaning out is to hold on to strength. Try to match
   or beat last week's reps. Conditioning: add one round every two weeks.
+phases:
+  - { weeks: "1-2", name: "Settle in", detail: "Learn the supersets and find working weights." }
+  - { weeks: "3-6", name: "Hold strength", detail: "Match or beat last week's numbers. Add a conditioning round in weeks 3 and 5." }
 days:
   - name: Strength A
     focus: Supersets — rest after each pair

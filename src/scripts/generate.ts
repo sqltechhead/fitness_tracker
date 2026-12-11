@@ -1,6 +1,6 @@
 // Turns a few answers (days, goal, kit, time) into a full plan using the exercise library.
-import type { CatExercise, ClientPlan, PlanDay, Prescription } from './store';
-import { uid } from './store';
+import type { CatExercise, ClientPlan, Phase, PlanDay, Prescription } from './util';
+import { uid } from './util';
 
 export interface PlannerInput {
   title?: string;
@@ -73,6 +73,41 @@ const PROGRESSION: Record<PlannerInput['goal'], string> = {
     'Keep the weights heavy to hold on to muscle while you lose fat — aim to match or beat last week. Add a round to the finisher every two weeks.',
   general:
     'Add a rep or two each session. When every set hits the top of the range, go up a weight. Rest a day between sessions where you can.',
+};
+
+// Week-by-week shape of each kind of plan
+const SCHEDULE: Record<PlannerInput['goal'], { phases: Phase[]; deloads: number[] }> = {
+  strength: {
+    phases: [
+      { weeks: '1-4', name: 'Build', detail: 'Work up to the top of the rep range on the main lifts.' },
+      { weeks: '5', name: 'Deload', detail: 'Same weights, half the sets.' },
+      { weeks: '6-8', name: 'Heavy', detail: 'Add the smallest jump you can to the main lifts each week; reps can drop to the bottom of the range.' },
+    ],
+    deloads: [5],
+  },
+  muscle: {
+    phases: [
+      { weeks: '1-4', name: 'Build', detail: 'Add reps each week until every set reaches the top of the range, then go up a weight.' },
+      { weeks: '5', name: 'Deload', detail: 'Same exercises and weights, half the sets.' },
+      { weeks: '6-9', name: 'Push', detail: 'Add one set to the first two exercises of each day.' },
+      { weeks: '10', name: 'Deload', detail: 'Half the sets, then start a new block.' },
+    ],
+    deloads: [5, 10],
+  },
+  lean: {
+    phases: [
+      { weeks: '1-2', name: 'Settle in', detail: 'Find working weights and learn the circuits.' },
+      { weeks: '3-6', name: 'Hold strength', detail: 'Match or beat last week. Add a finisher round every two weeks.' },
+    ],
+    deloads: [],
+  },
+  general: {
+    phases: [
+      { weeks: '1-3', name: 'Learn', detail: 'Leave 2–3 reps in the tank. Focus on form.' },
+      { weeks: '4-8', name: 'Progress', detail: 'Add reps, then weight, each week.' },
+    ],
+    deloads: [],
+  },
 };
 
 const FINISHERS = [
@@ -191,10 +226,10 @@ export function generatePlan(input: PlannerInput, library: CatExercise[]): Clien
   });
 
   const weeks = { strength: 8, muscle: 10, lean: 6, general: 8 }[input.goal];
+  const { phases, deloads } = SCHEDULE[input.goal];
   const title = input.title?.trim() || `${input.days}-day ${split.name}`;
   return {
     id: uid('my-'),
-    source: 'mine',
     title,
     summary: `${input.days} sessions a week, about ${input.minutes} minutes each, using ${[...kit].join(', ')}.`,
     goal: input.goal,
@@ -204,6 +239,8 @@ export function generatePlan(input: PlannerInput, library: CatExercise[]): Clien
     minutes: input.minutes,
     equipment: [...kit],
     progression: PROGRESSION[input.goal],
+    phases,
+    deloads,
     days,
   };
 }

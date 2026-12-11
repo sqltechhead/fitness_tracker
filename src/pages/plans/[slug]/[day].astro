@@ -1,0 +1,350 @@
+---
+// Workout mode: one exercise at a time, tick sets, rest timer. Nothing is saved.
+import Base from '../../../layouts/Base.astro';
+import { getPlans, getExercises } from '../../../lib/data';
+import { url } from '../../../lib/site';
+
+export async function getStaticPaths() {
+  const plans = await getPlans();
+  return plans.flatMap((p) =>
+    p.data.days.map((_, i) => ({ params: { slug: p.id, day: `day-${i + 1}` }, props: { plan: p, index: i } })),
+  );
+}
+const { plan, index } = Astro.props;
+const d = plan.data;
+const day = d.days[index];
+const exercises = new Map((await getExercises()).map((e) => [e.id, e]));
+
+/** Pull a Markdown section's list items, e.g. the "## The rep" steps. */
+function section(body: string | undefined, heading: string): string[] {
+  if (!body) return [];
+  const m = body.split(/^## /m).find((s) => s.startsWith(heading));
+  if (!m) return [];
+  return m.split('\n').filter((l) => /^(\d+\.|-)\s/.test(l)).map((l) => l.replace(/^(\d+\.|-)\s+/, ''));
+}
+
+const steps = day.exercises.map((x) => {
+  const ex = exercises.get(x.exercise.id)!;
+  return {
+    id: x.exercise.id,
+    name: ex.data.name,
+    sets: x.sets,
+    reps: x.reps,
+    rest: x.rest,
+    rir: x.rir ?? null,
+    notes: x.notes ?? null,
+    cues: section(ex.body, 'The rep'),
+    watch: section(ex.body, 'Common mistakes')[0] ?? null,
+    href: url(`exercises/${x.exercise.id}/`),
+  };
+});
+const next = index + 1 < d.days.length ? { name: d.days[index + 1].name, href: url(`plans/${plan.id}/day-${index + 2}/`) } : null;
+const data = { plan: d.title, day: day.name, finisher: day.finisher ?? null, steps, back: url(`plans/${plan.id}/`), next };
+---
+<Base title={`${day.name} · ${d.title}`} description={`Workout mode for ${day.name} of ${d.title}.`} bare>
+  <script type="application/json" id="workout" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+  <div class="wo">
+    <header class="bar">
+      <a class="exit" href={data.back} aria-label="Exit workout">✕</a>
+      <div class="where">
+        <span class="plan">{d.title}</span>
+        <strong>{day.name}</strong>
+      </div>
+      <span class="clock" id="clock" aria-label="Time in session">0:00</span>
+    </header>
+    <ol class="progress" id="progress" aria-hidden="true">
+      {steps.map(() => <li></li>)}
+      {day.finisher && <li></li>}
+    </ol>
+
+    <section class="stage" id="stage" aria-live="polite">
+      <!-- Shown without JavaScript: the whole session as a list -->
+      <div class="container">
+        <h1>{day.name}</h1>
+        <ol>{steps.map((s) => <li>{s.name}: {s.sets} × {s.reps}</li>)}</ol>
+      </div>
+    </section>
+
+    <div class="timer" id="timer" hidden>
+      <span class="timer-label">Rest</span>
+      <span class="timer-time" id="timer-time">0:00</span>
+      <button class="btn btn-sm btn-ghost" id="timer-add">+30s</button>
+      <button class="btn btn-sm btn-ghost" id="timer-skip">Skip</button>
+    </div>
+
+    <nav class="nav" aria-label="Workout steps">
+      <button class="btn btn-ghost" id="prev">← Back</button>
+      <button class="btn btn-primary" id="next">Next →</button>
+    </nav>
+  </div>
+</Base>
+
+<script>
+  import { esc } from '../../../scripts/util';
+
+  interface Step {
+    id: string; name: string; sets: number; reps: string; rest?: string; rir: number | null;
+    notes: string | null; cues: string[]; watch: string | null; href: string;
+  }
+  const data = JSON.parse(document.getElementById('workout')!.textContent!) as {
+    plan: string; day: string; finisher: string | null; steps: Step[]; back: string; next: { name: string; href: string } | null;
+  };
+
+  const stage = document.getElementById('stage')!;
+  const progress = [...document.querySelectorAll<HTMLLIElement>('#progress li')];
+  const prevBtn = document.getElementById('prev') as HTMLButtonElement;
+  const nextBtn = document.getElementById('next') as HTMLButtonElement;
+  const nav = document.querySelector<HTMLElement>('.nav')!;
+  const total = data.steps.length + (data.finisher ? 1 : 0);
+  const done: boolean[][] = data.steps.map((s) => Array(s.sets).fill(false));
+  let finisherDone = false;
+  let at = 0; // index into steps; == total means the "done" screen
+  const started = Date.now();
+
+  function stepComplete(i: number) {
+    return i < data.steps.length ? done[i].every(Boolean) : finisherDone;
+  }
+
+  function render() {
+    progress.forEach((li, i) => {
+      li.className = stepComplete(i) ? 'done' : i === at ? 'now' : '';
+    });
+    prevBtn.disabled = at === 0;
+    nextBtn.hidden = at >= total;
+    prevBtn.hidden = at >= total;
+    nav.hidden = at >= total;
+    nextBtn.textContent = at === total - 1 ? 'Finish ✓' : 'Next →';
+
+    if (at < data.steps.length) {
+      const s = data.steps[at];
+      stage.innerHTML = `
+        <div class="container step">
+          <p class="eyebrow">Exercise ${at + 1} of ${data.steps.length}</p>
+          <h1>${esc(s.name)}</h1>
+          <ul class="chips target">
+            <li class="chip chip-accent">${s.sets} × ${esc(s.reps)}</li>
+            ${s.rir !== null ? `<li class="chip">RIR ${s.rir}</li>` : ''}
+            ${s.rest ? `<li class="chip">Rest ${esc(s.rest)}</li>` : ''}
+            ${s.notes ? `<li class="chip">${esc(s.notes)}</li>` : ''}
+          </ul>
+          <div class="sets" role="group" aria-label="Sets">
+            ${done[at]
+              .map(
+                (d, i) => `<button class="set" data-set="${i}" aria-pressed="${d}">
+                  <span class="set-n">Set ${i + 1}</span>
+                  <span class="set-r">${esc(s.reps)}</span>
+                  <span class="set-tick" aria-hidden="true">${d ? '✓' : ''}</span>
+                </button>`,
+              )
+              .join('')}
+          </div>
+          ${
+            s.cues.length
+              ? `<div class="cues">
+                  <h2>The rep</h2>
+                  <ol>${s.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>
+                  ${s.watch ? `<p class="watch"><strong>Watch out:</strong> ${esc(s.watch)}</p>` : ''}
+                  <a href="${s.href}" target="_blank" rel="noopener">Full exercise guide →</a>
+                </div>`
+              : ''
+          }
+        </div>`;
+    } else if (at < total) {
+      stage.innerHTML = `
+        <div class="container step">
+          <p class="eyebrow">Finisher</p>
+          <h1>Last push</h1>
+          <p class="finisher">${esc(data.finisher)}</p>
+          <div class="sets"><button class="set wide" data-finisher aria-pressed="${finisherDone}">
+            <span class="set-n">Done it</span><span class="set-tick" aria-hidden="true">${finisherDone ? '✓' : ''}</span>
+          </button></div>
+        </div>`;
+    } else {
+      const ticked = done.flat().filter(Boolean).length;
+      const all = done.flat().length;
+      const mins = Math.max(1, Math.round((Date.now() - started) / 60000));
+      stage.innerHTML = `
+        <div class="container step finished">
+          <p class="eyebrow">${esc(data.plan)}</p>
+          <h1>${esc(data.day)}<br /><span class="red">done.</span></h1>
+          <dl class="summary">
+            <div><dt>Sets</dt><dd>${ticked}<small> / ${all}</small></dd></div>
+            <div><dt>Time</dt><dd>${mins}<small> min</small></dd></div>
+          </dl>
+          <div class="btn-row">
+            ${data.next ? `<a class="btn btn-primary lift" href="${data.next.href}">Next: ${esc(data.next.name)} →</a>` : ''}
+            <a class="btn lift" href="${data.back}">Back to the plan</a>
+          </div>
+        </div>`;
+      stopTimer();
+    }
+    window.scrollTo({ top: 0 });
+  }
+
+  stage.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.set');
+    if (!b) return;
+    if (b.hasAttribute('data-finisher')) {
+      finisherDone = !finisherDone;
+      return render();
+    }
+    const i = Number(b.dataset.set);
+    done[at][i] = !done[at][i];
+    const s = data.steps[at];
+    if (done[at][i]) {
+      if (done[at].every(Boolean)) {
+        // Last set of this exercise: rest, then move on
+        startTimer(parseRest(s.rest));
+        at++;
+      } else startTimer(parseRest(s.rest));
+    }
+    render();
+  });
+
+  prevBtn.addEventListener('click', () => { if (at > 0) { at--; render(); } });
+  nextBtn.addEventListener('click', () => { if (at < total) { at++; render(); } });
+  document.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).closest('input, textarea')) return;
+    if (e.key === 'ArrowRight' && at < total) { at++; render(); }
+    if (e.key === 'ArrowLeft' && at > 0) { at--; render(); }
+  });
+
+  // ---- session clock
+  const clock = document.getElementById('clock')!;
+  setInterval(() => {
+    const s = Math.floor((Date.now() - started) / 1000);
+    clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }, 1000);
+
+  // ---- rest timer
+  function parseRest(r?: string): number {
+    if (!r) return 0;
+    const m = r.match(/(\d+)\s*m(?:in)?\s*(\d+)?/i);
+    if (m) return +m[1] * 60 + (+(m[2] || 0));
+    const s = r.match(/(\d+)\s*s/i);
+    return s ? +s[1] : 0;
+  }
+  const timer = document.getElementById('timer')!;
+  const timerTime = document.getElementById('timer-time')!;
+  let endAt = 0;
+  let tick: number | undefined;
+  function startTimer(seconds: number) {
+    if (!seconds) return;
+    endAt = Date.now() + seconds * 1000;
+    timer.hidden = false;
+    timer.classList.remove('over');
+    clearInterval(tick);
+    tick = window.setInterval(updateTimer, 250);
+    updateTimer();
+  }
+  function updateTimer() {
+    const left = Math.round((endAt - Date.now()) / 1000);
+    const a = Math.abs(left);
+    timerTime.textContent = `${left < 0 ? '+' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`;
+    if (left <= 0 && !timer.classList.contains('over')) {
+      timer.classList.add('over');
+      navigator.vibrate?.([200, 100, 200]);
+    }
+    if (left < -90) stopTimer();
+  }
+  function stopTimer() {
+    clearInterval(tick);
+    timer.hidden = true;
+  }
+  document.getElementById('timer-add')!.addEventListener('click', () => {
+    endAt = Math.max(endAt, Date.now()) + 30_000;
+    timer.classList.remove('over');
+    updateTimer();
+  });
+  document.getElementById('timer-skip')!.addEventListener('click', stopTimer);
+
+  // ---- keep the screen on while training
+  let lock: { release(): Promise<void> } | null = null;
+  async function wake() {
+    try {
+      lock = await (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null;
+    } catch { /* not supported or refused: fine */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+  wake();
+
+  render();
+</script>
+
+<style>
+  .wo { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: 96px; }
+  .bar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 12px 20px; background: var(--black); border-bottom: 1px solid var(--line-soft);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .exit {
+    width: 44px; height: 44px; display: grid; place-items: center; flex: none;
+    border: 2px solid var(--line); color: var(--text); text-decoration: none; font-size: 20px; font-weight: 700;
+  }
+  .exit:hover { background: var(--accent); border-color: var(--accent); color: var(--black); }
+  .where { flex: 1; display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+  .where .plan { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--font-display); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .where strong { font-family: var(--font-display); font-weight: 800; font-size: 22px; text-transform: uppercase; }
+  .clock { font-family: var(--font-display); font-weight: 800; font-size: 26px; font-variant-numeric: tabular-nums; color: var(--go); }
+
+  .progress { list-style: none; margin: 0; padding: 0; display: flex; gap: 3px; height: 8px; background: var(--black); }
+  .progress li { flex: 1; background: var(--line-soft); }
+  .progress :global(li.now) { background: var(--accent); }
+  .progress :global(li.done) { background: var(--go); }
+
+  .stage { flex: 1; padding: 32px 0 24px; }
+  .stage :global(.eyebrow) { margin: 0 0 8px; }
+  .stage :global(h1) { font-size: clamp(3rem, 10vw, 6rem); line-height: 0.9; }
+  .stage :global(.target) { margin: 20px 0 28px; }
+  .stage :global(.target .chip) { font-size: 18px; padding: 6px 12px; }
+
+  .stage :global(.sets) { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .stage :global(.set) {
+    position: relative; min-height: 112px; padding: 14px 16px;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+    background: var(--panel); color: var(--text); border: 3px solid var(--line); cursor: pointer; text-align: left;
+    font: inherit;
+  }
+  .stage :global(.set:hover) { box-shadow: var(--shadow); }
+  .stage :global(.set.wide) { grid-column: 1 / -1; min-height: 88px; }
+  .stage :global(.set-n) { font-family: var(--font-display); font-weight: 800; font-size: 24px; text-transform: uppercase; }
+  .stage :global(.set-r) { color: var(--muted); font-weight: 700; }
+  .stage :global(.set-tick) { position: absolute; right: 14px; top: 10px; font-size: 34px; font-weight: 800; }
+  .stage :global(.set[aria-pressed='true']) { background: var(--go); border-color: var(--go); color: var(--black); }
+  .stage :global(.set[aria-pressed='true'] .set-r) { color: var(--black); }
+
+  .stage :global(.cues) { margin-top: 36px; max-width: 760px; padding: 20px 24px; border-left: 6px solid var(--accent); background: var(--panel); }
+  .stage :global(.cues h2) { font-size: 1.6rem; margin-bottom: 10px; }
+  .stage :global(.cues ol) { margin: 0; padding-left: 22px; color: var(--text-2); display: grid; gap: 6px; }
+  .stage :global(.cues li::marker) { color: var(--accent); font-weight: 700; }
+  .stage :global(.watch) { margin: 14px 0; color: var(--text-2); font-size: 16px; }
+  .stage :global(.cues a) { font-weight: 700; color: var(--text); text-decoration-color: var(--accent); }
+
+  .stage :global(.finisher) { font-size: 24px; margin: 20px 0 28px; max-width: 720px; }
+  .stage :global(.finished h1 .red) { color: var(--accent); }
+  .stage :global(.summary) { display: flex; gap: 48px; margin: 32px 0; }
+  .stage :global(.summary dt) { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-size: 15px; }
+  .stage :global(.summary dd) { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 64px; line-height: 1; color: var(--go); }
+  .stage :global(.summary small) { font-size: 24px; color: var(--muted); }
+
+  .nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: flex; justify-content: space-between; gap: 12px;
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+    background: var(--black); border-top: 1px solid var(--line-soft);
+  }
+  .nav .btn { flex: 1; justify-content: center; max-width: 320px; min-height: 56px; font-size: 22px; }
+  .nav .btn[hidden], .nav[hidden] { display: none; }
+
+  .timer {
+    position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 40;
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 20px;
+    background: var(--panel-2); border: 3px solid var(--accent); box-shadow: 6px 6px 0 var(--black);
+  }
+  .timer[hidden] { display: none; }
+  .timer-label { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; color: var(--muted); }
+  .timer-time { font-family: var(--font-display); font-weight: 800; font-size: 40px; line-height: 1; min-width: 96px; font-variant-numeric: tabular-nums; }
+  .timer:global(.over) { border-color: var(--go); }
+  .timer:global(.over) .timer-time { color: var(--go); }
+</style>

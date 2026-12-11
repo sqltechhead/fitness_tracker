@@ -29,10 +29,6 @@ const plans = (await getPlans()).filter((p) => p.data.days.some((day) => day.exe
           <dt>Level</dt><dd>{d.level}</dd>
         </dl>
       </div>
-      <div class="card" id="history" data-id={ex.id} hidden>
-        <p class="eyebrow">Your best</p>
-        <div id="history-body"></div>
-      </div>
       {alternatives.length > 0 && (
         <div class="card">
           <p class="eyebrow">Swap for</p>
@@ -49,22 +45,6 @@ const plans = (await getPlans()).filter((p) => p.data.days.some((day) => day.exe
   </div>
 </Page>
 
-<script>
-  import { store, e1rm, fmtKg, fmtDate } from '../../scripts/store';
-  const box = document.getElementById('history')!;
-  const id = box.dataset.id!;
-  const rows = store.sessions().flatMap((s) => s.entries.filter((e) => e.id === id).flatMap((e) => e.sets.filter((x) => x.done && x.kg && x.reps).map((x) => ({ ...x, date: s.date }))));
-  if (rows.length) {
-    const best = rows.reduce((a, b) => (e1rm(b.kg!, b.reps!) > e1rm(a.kg!, a.reps!) ? b : a));
-    const heaviest = rows.reduce((a, b) => (b.kg! > a.kg! ? b : a));
-    box.hidden = false;
-    document.getElementById('history-body')!.innerHTML = `
-      <p><strong>${fmtKg(heaviest.kg)} kg × ${heaviest.reps}</strong> heaviest set <span class="muted">(${fmtDate(heaviest.date)})</span></p>
-      <p><strong>~${fmtKg(Math.round(e1rm(best.kg!, best.reps!)))} kg</strong> estimated 1RM</p>
-      <p class="muted">${rows.length} sets logged</p>`;
-  }
-</script>
-
 <style>
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 48px; align-items: start; }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
@@ -77,5 +57,4 @@ const plans = (await getPlans()).filter((p) => p.data.days.some((day) => day.exe
   .eyebrow { margin: 0 0 10px; }
   .links { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 16px; }
   .links a { font-weight: 700; }
-  #history-body :global(p) { margin: 0 0 6px; }
 </style>

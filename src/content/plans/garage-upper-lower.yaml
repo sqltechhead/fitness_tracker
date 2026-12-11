@@ -11,6 +11,12 @@ progression: >-
   Double progression. Each exercise has a rep range. When you hit the top of the range on every set
   with the reps-in-reserve shown, go up to the next dumbbell next session and start back at the bottom
   of the range. Week 5 and week 10 are deloads — same exercises, half the sets.
+deloads: [5, 10]
+phases:
+  - { weeks: "1-4", name: "Build", detail: "Find weights that leave 2 reps in the tank at the bottom of each range, then add reps week to week." }
+  - { weeks: "5", name: "Deload", detail: "Same exercises and weights, half the sets." }
+  - { weeks: "6-9", name: "Push", detail: "Add a set to the first exercise of each day. Go up a dumbbell whenever every set hits the top of the range." }
+  - { weeks: "10", name: "Deload", detail: "Half the sets. Then start again with heavier dumbbells, or swap a few exercises." }
 days:
   - name: Upper A
     focus: Chest & back, heavier

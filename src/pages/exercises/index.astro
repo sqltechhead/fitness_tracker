@@ -17,7 +17,7 @@ const patterns = Object.keys(PATTERN_LABELS).filter((p) => exercises.some((e) =>
       </div>
     </div>
     <div>
-      <p class="label">Equipment I have <span class="muted">(saved in this browser)</span></p>
+      <p class="label">Equipment I have</p>
       <div class="chips" id="equipment">
         {EQUIPMENT.map((e) => <button class="chip" aria-pressed="false" data-eq={e}>{e}</button>)}
       </div>
@@ -47,9 +47,7 @@ const patterns = Object.keys(PATTERN_LABELS).filter((p) => exercises.some((e) =>
 </Page>
 
 <script>
-  import { store } from '../../scripts/store';
-  const settings = store.settings();
-  const have = new Set(settings.equipment);
+  const have = new Set(['dumbbells', 'bench', 'bodyweight']);
   let pattern = '';
   const q = document.getElementById('q') as HTMLInputElement;
   const cards = [...document.querySelectorAll<HTMLElement>('.ex')];
@@ -84,7 +82,6 @@ const patterns = Object.keys(PATTERN_LABELS).filter((p) => exercises.some((e) =>
     const eq = b.dataset.eq!;
     have.has(eq) ? have.delete(eq) : have.add(eq);
     b.setAttribute('aria-pressed', String(have.has(eq)));
-    store.setSettings({ ...store.settings(), equipment: [...have] });
     apply();
   });
   q.addEventListener('input', apply);
