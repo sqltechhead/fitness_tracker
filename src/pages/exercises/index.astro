@@ -1,0 +1,103 @@
+---
+import Page from '../../layouts/Page.astro';
+import { getExercises, PATTERN_LABELS } from '../../lib/data';
+import { EQUIPMENT } from '../../content.config';
+import { url } from '../../lib/site';
+const exercises = await getExercises();
+const patterns = Object.keys(PATTERN_LABELS).filter((p) => exercises.some((e) => e.data.pattern === p));
+---
+<Page title="Exercises" lede={`${exercises.length} movements with set-up, cues and the mistakes to avoid.`}>
+  <div class="filters card">
+    <input type="search" id="q" placeholder="Search — e.g. row, glutes, bench" aria-label="Search exercises" />
+    <div>
+      <p class="label">Movement</p>
+      <div class="chips" id="patterns">
+        <button class="chip" aria-pressed="true" data-pattern="">All</button>
+        {patterns.map((p) => <button class="chip" aria-pressed="false" data-pattern={p}>{PATTERN_LABELS[p]}</button>)}
+      </div>
+    </div>
+    <div>
+      <p class="label">Equipment I have</p>
+      <div class="chips" id="equipment">
+        {EQUIPMENT.map((e) => <button class="chip" aria-pressed="false" data-eq={e}>{e}</button>)}
+      </div>
+    </div>
+  </div>
+
+  <p class="count muted" id="count" aria-live="polite"></p>
+  <div class="grid" id="list">
+    {exercises.map((e) => (
+      <a
+        class="card card-link lift ex"
+        href={url(`exercises/${e.id}/`)}
+        data-pattern={e.data.pattern}
+        data-eq={e.data.equipment.join(',')}
+        data-text={[e.data.name, e.data.pattern, ...e.data.primary, ...e.data.secondary, ...e.data.equipment].join(' ').toLowerCase()}
+      >
+        <p class="eyebrow">{PATTERN_LABELS[e.data.pattern]}</p>
+        <h3>{e.data.name}</h3>
+        <p class="muted">{e.data.summary}</p>
+        <ul class="chips">
+          {e.data.primary.map((m) => <li class="chip chip-accent">{m}</li>)}
+          {e.data.equipment.map((m) => <li class="chip">{m}</li>)}
+        </ul>
+      </a>
+    ))}
+  </div>
+</Page>
+
+<script>
+  const have = new Set(['dumbbells', 'bench', 'bodyweight']);
+  let pattern = '';
+  const q = document.getElementById('q') as HTMLInputElement;
+  const cards = [...document.querySelectorAll<HTMLElement>('.ex')];
+  const eqButtons = [...document.querySelectorAll<HTMLButtonElement>('#equipment [data-eq]')];
+  eqButtons.forEach((b) => b.setAttribute('aria-pressed', String(have.has(b.dataset.eq!))));
+
+  function apply() {
+    const term = q.value.trim().toLowerCase();
+    let n = 0;
+    for (const c of cards) {
+      const needs = c.dataset.eq!.split(',');
+      const ok =
+        (!pattern || c.dataset.pattern === pattern) &&
+        (!term || term.split(/\s+/).every((t) => c.dataset.text!.includes(t))) &&
+        (have.size === 0 || needs.every((e) => have.has(e)));
+      c.hidden = !ok;
+      if (ok) n++;
+    }
+    document.getElementById('count')!.textContent = `${n} exercise${n === 1 ? '' : 's'}${have.size ? ' you can do with your kit' : ''}`;
+  }
+
+  document.getElementById('patterns')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pattern]');
+    if (!b) return;
+    pattern = b.dataset.pattern!;
+    document.querySelectorAll('#patterns .chip').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    apply();
+  });
+  document.getElementById('equipment')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-eq]');
+    if (!b) return;
+    const eq = b.dataset.eq!;
+    have.has(eq) ? have.delete(eq) : have.add(eq);
+    b.setAttribute('aria-pressed', String(have.has(eq)));
+    apply();
+  });
+  q.addEventListener('input', apply);
+  apply();
+</script>
+
+<style>
+  .filters { display: grid; gap: 18px; margin-bottom: 20px; }
+  .filters input[type='search'] { width: 100%; }
+  .label { margin: 0 0 8px; font-weight: 700; font-size: 15px; }
+  .count { margin: 0 0 16px; font-size: 15px; }
+  .ex { display: flex; flex-direction: column; gap: 8px; }
+  .ex[hidden] { display: none; }
+  .ex h3 { font-size: 1.35rem; }
+  .ex .eyebrow, .ex p { margin: 0; }
+  .ex p.muted { font-size: 15px; flex: 1; }
+  .ex .chips { margin-top: 6px; }
+  .ex .chip { font-size: 12.5px; padding: 2px 10px; }
+</style>

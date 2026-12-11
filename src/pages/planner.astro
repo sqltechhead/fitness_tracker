@@ -1,0 +1,324 @@
+---
+import Page from '../layouts/Page.astro';
+import Catalogue from '../components/Catalogue.astro';
+import { EQUIPMENT } from '../content.config';
+import { SITE } from '../lib/site';
+---
+<Page title="Planner" lede="Tell it your days, goal and kit. It builds a plan from the exercise library — then change anything you like.">
+  <Catalogue />
+  <div class="planner">
+    <form class="card setup no-print" id="setup">
+      <fieldset>
+        <legend>Goal</legend>
+        <div class="segmented">
+          <label><input type="radio" name="goal" value="muscle" checked /><span>Build muscle</span></label>
+          <label><input type="radio" name="goal" value="lean" /><span>Lean out</span></label>
+          <label><input type="radio" name="goal" value="strength" /><span>Strength</span></label>
+          <label><input type="radio" name="goal" value="general" /><span>General</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Days a week</legend>
+        <div class="segmented">
+          {[2, 3, 4, 5, 6].map((n) => <label><input type="radio" name="days" value={n} checked={n === 4} /><span>{n}</span></label>)}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Time per session</legend>
+        <div class="segmented">
+          {[30, 45, 60, 75].map((n) => <label><input type="radio" name="minutes" value={n} checked={n === 60} /><span>{n} min</span></label>)}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Experience</legend>
+        <div class="segmented">
+          <label><input type="radio" name="level" value="beginner" /><span>Beginner</span></label>
+          <label><input type="radio" name="level" value="intermediate" checked /><span>Been lifting a while</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Kit</legend>
+        <div class="chips" id="kit">
+          {EQUIPMENT.filter((e) => e !== 'bodyweight').map((e) => <button type="button" class="chip" aria-pressed="false" data-eq={e}>{e}</button>)}
+        </div>
+      </fieldset>
+      <button class="btn btn-primary lift" type="submit">Build my plan</button>
+    </form>
+
+    <section id="editor" class="editor" hidden data-repo={SITE.repo} data-branch={SITE.branch} data-path={SITE.plansPath}>
+      <div class="card plan-head">
+        <label for="title" class="sr-only">Plan name</label>
+        <input id="title" class="title-input" />
+        <div class="row">
+          <label>Weeks <input id="weeks" type="number" min="1" max="52" /></label>
+          <span class="muted" id="split"></span>
+        </div>
+        <label for="progression">How to progress</label>
+        <textarea id="progression" rows="3"></textarea>
+        <div class="btn-row no-print">
+          <button class="btn btn-primary lift" id="publish">Publish to site</button>
+          <button class="btn" id="yaml">Download YAML</button>
+          <button class="btn btn-ghost" id="copy">Copy YAML</button>
+          <button class="btn btn-ghost" onclick="window.print()">Print</button>
+        </div>
+        <p class="hint muted no-print">
+          <strong>Publish</strong> opens GitHub with the plan already written into <code>{SITE.plansPath}/</code>.
+          Click <em>Commit changes</em> and it's live on the site a couple of minutes later.
+        </p>
+      </div>
+      <div id="days" class="days"></div>
+    </section>
+  </div>
+</Page>
+
+<script>
+  import { catalogue, esc, toast, download, planToYaml, slugify, type ClientPlan } from '../scripts/util';
+  import { generatePlan, canDo, prescribe, type PlannerInput } from '../scripts/generate';
+
+  const cat = catalogue();
+  const byId = new Map(cat.exercises.map((e) => [e.id, e]));
+  const form = document.getElementById('setup') as HTMLFormElement;
+  const editor = document.getElementById('editor')!;
+  const daysEl = document.getElementById('days')!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  let plan: ClientPlan | null = null;
+  const kit = new Set(['dumbbells', 'bench']);
+
+  // ---- kit chips
+  document.querySelectorAll<HTMLButtonElement>('#kit [data-eq]').forEach((b) => b.setAttribute('aria-pressed', String(kit.has(b.dataset.eq!))));
+  $('kit').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-eq]');
+    if (!b) return;
+    const eq = b.dataset.eq!;
+    kit.has(eq) ? kit.delete(eq) : kit.add(eq);
+    b.setAttribute('aria-pressed', String(kit.has(eq)));
+  });
+
+  function readInput(): PlannerInput {
+    const f = new FormData(form);
+    return {
+      goal: f.get('goal') as PlannerInput['goal'],
+      days: Number(f.get('days')),
+      minutes: Number(f.get('minutes')),
+      level: f.get('level') as PlannerInput['level'],
+      equipment: [...kit],
+    };
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    plan = generatePlan(readInput(), cat.exercises);
+    render();
+    editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // ---- options for the exercise picker, grouped by movement, limited to the plan's kit
+  function options(selected: string) {
+    const have = new Set([...(plan?.equipment ?? []), ...kit, 'bodyweight']);
+    return Object.entries(cat.patterns)
+      .map(([p, label]) => {
+        const list = cat.exercises.filter((x) => x.pattern === p && (canDo(x, have) || x.id === selected));
+        if (!list.length) return '';
+        return `<optgroup label="${esc(label)}">${list.map((x) => `<option value="${x.id}"${x.id === selected ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`;
+      })
+      .join('');
+  }
+
+  function render() {
+    if (!plan) return;
+    editor.hidden = false;
+    $<HTMLInputElement>('title').value = plan.title;
+    $<HTMLInputElement>('weeks').value = String(plan.weeks);
+    $<HTMLTextAreaElement>('progression').value = plan.progression;
+    $('split').textContent = `${plan.days.length} days · ${plan.equipment.join(', ')}`;
+    daysEl.innerHTML = plan.days
+      .map(
+        (d, di) => `
+      <section class="card day" data-day="${di}">
+        <div class="day-head">
+          <input class="day-name" value="${esc(d.name)}" data-day="${di}" data-field="name" aria-label="Day name" />
+          <span class="muted">${d.exercises.reduce((n, x) => n + x.sets, 0)} sets</span>
+        </div>
+        <div class="rows">
+          <div class="row-labels" aria-hidden="true"><span>Exercise</span><span>Sets</span><span>Reps</span><span>RIR</span><span>Rest</span><span>Notes</span><span></span></div>
+          ${d.exercises
+            .map(
+              (x, xi) => `
+            <div class="ex-row" data-day="${di}" data-idx="${xi}">
+              <select data-field="id" aria-label="Exercise">${options(x.id)}</select>
+              <input data-field="sets" type="number" min="1" max="10" value="${x.sets}" aria-label="Sets" />
+              <input data-field="reps" value="${esc(x.reps)}" aria-label="Reps" />
+              <input data-field="rir" type="number" min="0" max="5" value="${x.rir ?? ''}" aria-label="Reps in reserve" />
+              <input data-field="rest" value="${esc(x.rest ?? '')}" aria-label="Rest" />
+              <input data-field="notes" value="${esc(x.notes ?? '')}" placeholder="—" aria-label="Notes" />
+              <div class="row-actions no-print">
+                <button type="button" data-act="up" aria-label="Move up" ${xi === 0 ? 'disabled' : ''}>↑</button>
+                <button type="button" data-act="down" aria-label="Move down" ${xi === d.exercises.length - 1 ? 'disabled' : ''}>↓</button>
+                <button type="button" data-act="remove" aria-label="Remove">✕</button>
+              </div>
+            </div>`,
+            )
+            .join('')}
+        </div>
+        <div class="day-foot no-print">
+          <select data-add="${di}" aria-label="Add an exercise"><option value="">+ Add exercise…</option>${options('')}</select>
+          <input class="finisher" data-day="${di}" data-field="finisher" value="${esc(d.finisher ?? '')}" placeholder="Finisher (optional)" aria-label="Finisher" />
+        </div>
+      </section>`,
+      )
+      .join('');
+  }
+
+  // ---- editing: field changes update state without re-rendering (keeps focus)
+  daysEl.addEventListener('input', (e) => {
+    if (!plan) return;
+    const t = e.target as HTMLInputElement;
+    const row = t.closest<HTMLElement>('.ex-row');
+    const field = t.dataset.field;
+    if (row && field) {
+      const x = plan.days[+row.dataset.day!].exercises[+row.dataset.idx!];
+      if (field === 'sets') x.sets = Math.max(1, parseInt(t.value) || 1);
+      else if (field === 'rir') x.rir = t.value === '' ? undefined : parseInt(t.value);
+      else if (field === 'id') {
+        const ex = byId.get(t.value)!;
+        const fresh = prescribe(ex, +row.dataset.idx!, { goal: plan.goal as PlannerInput['goal'], level: plan.level as PlannerInput['level'], days: plan.daysPerWeek, minutes: plan.minutes ?? 60, equipment: plan.equipment });
+        Object.assign(x, fresh);
+        render();
+      } else (x as unknown as Record<string, string>)[field] = t.value;
+    } else if (t.dataset.day && field) {
+      (plan.days[+t.dataset.day] as unknown as Record<string, string>)[field] = t.value;
+    }
+  });
+
+  daysEl.addEventListener('change', (e) => {
+    const t = e.target as HTMLSelectElement;
+    if (!plan || !t.dataset.add || !t.value) return;
+    const d = plan.days[+t.dataset.add];
+    const ex = byId.get(t.value)!;
+    d.exercises.push(prescribe(ex, d.exercises.length, { goal: plan.goal as PlannerInput['goal'], level: plan.level as PlannerInput['level'], days: plan.daysPerWeek, minutes: plan.minutes ?? 60, equipment: plan.equipment }));
+    render();
+  });
+
+  daysEl.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
+    if (!b || !plan) return;
+    const row = b.closest<HTMLElement>('.ex-row')!;
+    const list = plan.days[+row.dataset.day!].exercises;
+    const i = +row.dataset.idx!;
+    if (b.dataset.act === 'remove') list.splice(i, 1);
+    if (b.dataset.act === 'up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+    if (b.dataset.act === 'down' && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
+    render();
+  });
+
+  $('title').addEventListener('input', (e) => plan && (plan.title = (e.target as HTMLInputElement).value));
+  $('weeks').addEventListener('input', (e) => plan && (plan.weeks = Math.max(1, parseInt((e.target as HTMLInputElement).value) || 1)));
+  $('progression').addEventListener('input', (e) => plan && (plan.progression = (e.target as HTMLTextAreaElement).value));
+
+  // ---- actions
+  // GitHub's "new file" page accepts a file name and contents in the URL, so the plan
+  // can be committed straight from the browser with no server in between.
+  $('publish').addEventListener('click', async () => {
+    if (!plan) return;
+    const { repo, branch, path } = editor.dataset;
+    const file = `${path}/${slugify(plan.title)}.yaml`;
+    const yaml = planToYaml(plan);
+    const base = `https://github.com/${repo}/new/${branch}?filename=${encodeURIComponent(file)}`;
+    const href = `${base}&value=${encodeURIComponent(yaml)}`;
+    // Very long URLs get refused, so big plans go via the clipboard instead
+    if (href.length < 7000) return void window.open(href, '_blank', 'noopener');
+    try {
+      await navigator.clipboard.writeText(yaml);
+      toast('Plan copied — paste it into the GitHub page that opens');
+    } catch {
+      toast('Plan too big for one link — use Download YAML and upload it on GitHub');
+    }
+    window.open(base, '_blank', 'noopener');
+  });
+  $('yaml').addEventListener('click', () => plan && download(slugify(plan.title) + '.yaml', planToYaml(plan), 'text/yaml'));
+  $('copy').addEventListener('click', async () => {
+    if (!plan) return;
+    try {
+      await navigator.clipboard.writeText(planToYaml(plan));
+      toast('YAML copied');
+    } catch {
+      toast('Copy failed — use Download instead');
+    }
+  });
+
+  // ---- ?from=<plan id> loads an existing plan for editing
+  const from = new URLSearchParams(location.search).get('from');
+  if (from) {
+    const found = cat.plans.find((p) => p.id === from);
+    if (found) {
+      plan = structuredClone(found);
+      plan.title = plan.title + ' (my version)';
+      const set = (name: string, v: string | number) => {
+        const r = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${v}"]`);
+        if (r) r.checked = true;
+      };
+      set('goal', plan.goal);
+      set('days', plan.daysPerWeek);
+      if (plan.minutes) set('minutes', plan.minutes);
+      render();
+    }
+  }
+</script>
+
+<style>
+  .planner { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
+  @media (max-width: 1000px) { .planner { grid-template-columns: 1fr; } }
+  .setup { display: grid; gap: 22px; position: sticky; top: 16px; }
+  @media (max-width: 1000px) { .setup { position: static; } }
+  .setup .segmented span { min-height: 40px; padding: 0 12px; font-size: 15px; }
+  .editor { display: grid; gap: 24px; }
+  .editor[hidden] { display: none; }
+  .plan-head { display: grid; gap: 12px; border-color: var(--accent); }
+  .title-input { font-family: var(--font-display); font-weight: 800; font-size: 1.8rem; background: transparent; border-color: transparent; padding: 4px 8px; margin-left: -10px; }
+  .title-input:hover { border-color: var(--line); }
+  .row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .row label { display: flex; align-items: center; gap: 10px; }
+  .row input { width: 80px; }
+  textarea { width: 100%; resize: vertical; font-size: 15px; }
+  .hint { margin: 0; font-size: 14px; }
+  .hint code { background: var(--panel-2); padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+  .days { display: grid; gap: 24px; }
+  :global(.day-head) { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+  :global(.day-name) { font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; background: transparent; border-color: transparent; padding: 2px 8px; margin-left: -10px; flex: 1; }
+  :global(.day-name:hover) { border-color: var(--line); }
+  :global(.rows) { display: grid; gap: 8px; }
+  :global(.row-labels), :global(.ex-row) {
+    display: grid;
+    grid-template-columns: minmax(180px, 2.4fr) 62px 86px 58px 72px minmax(90px, 1.4fr) 104px;
+    gap: 8px;
+    align-items: center;
+  }
+  :global(.row-labels) { font-size: 12px; color: var(--muted); font-weight: 700; padding: 0 4px; }
+  :global(.ex-row input), :global(.ex-row select) { min-height: 40px; padding: 6px 8px; font-size: 15px; width: 100%; }
+  :global(.row-actions) { display: flex; gap: 4px; }
+  :global(.row-actions button) {
+    width: 32px; height: 36px; border-radius: 0; border: 2px solid var(--line); background: transparent; color: var(--text-2); cursor: pointer; font-size: 15px;
+  }
+  :global(.row-actions button:hover:not(:disabled)) { border-color: var(--accent); color: var(--accent); }
+  :global(.row-actions button:disabled) { opacity: 0.3; cursor: default; }
+  :global(.day-foot) { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 12px; }
+  :global(.day-foot select), :global(.day-foot input) { min-height: 40px; font-size: 15px; width: 100%; }
+  @media (max-width: 760px) {
+    :global(.row-labels) { display: none; }
+    :global(.ex-row) {
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      padding: 10px;
+      border: 2px solid var(--line-soft);
+      border-radius: 0;
+    }
+    :global(.ex-row select) { grid-column: 1 / -1; }
+    :global(.ex-row input[data-field='notes']) { grid-column: 1 / 4; }
+    :global(.ex-row .row-actions) { grid-column: 4; justify-content: flex-end; }
+    :global(.day-foot) { grid-template-columns: 1fr; }
+  }
+  @media print {
+    .planner { grid-template-columns: 1fr; }
+    :global(.ex-row input), :global(.ex-row select), .title-input, :global(.day-name) { border: 0; color: #000; background: #fff; appearance: none; }
+  }
+</style>

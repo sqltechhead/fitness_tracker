@@ -1,0 +1,57 @@
+title: Garage Upper / Lower
+summary: Four days a week with dumbbells and a bench. Built to add muscle while you lean out — enough volume to grow, short enough to fit round work and kids.
+goal: muscle
+level: intermediate
+daysPerWeek: 4
+weeks: 10
+minutes: 55
+equipment: [dumbbells, bench, bodyweight]
+featured: true
+progression: >-
+  Double progression. Each exercise has a rep range. When you hit the top of the range on every set
+  with the reps-in-reserve shown, go up to the next dumbbell next session and start back at the bottom
+  of the range. Week 5 and week 10 are deloads — same exercises, half the sets.
+deloads: [5, 10]
+phases:
+  - { weeks: "1-4", name: "Build", detail: "Find weights that leave 2 reps in the tank at the bottom of each range, then add reps week to week." }
+  - { weeks: "5", name: "Deload", detail: "Same exercises and weights, half the sets." }
+  - { weeks: "6-9", name: "Push", detail: "Add a set to the first exercise of each day. Go up a dumbbell whenever every set hits the top of the range." }
+  - { weeks: "10", name: "Deload", detail: "Half the sets. Then start again with heavier dumbbells, or swap a few exercises." }
+days:
+  - name: Upper A
+    focus: Chest & back, heavier
+    exercises:
+      - { exercise: dumbbell-bench-press, sets: 4, reps: "6-10", rest: "2m", rir: 2 }
+      - { exercise: one-arm-dumbbell-row, sets: 4, reps: "8-12", rest: "90s", rir: 2, notes: Each side }
+      - { exercise: seated-dumbbell-press, sets: 3, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: dumbbell-pullover, sets: 3, reps: "10-15", rest: "75s", rir: 2 }
+      - { exercise: lateral-raise, sets: 3, reps: "12-20", rest: "60s", rir: 1 }
+      - { exercise: hammer-curl, sets: 2, reps: "10-15", rest: "60s", rir: 1 }
+      - { exercise: overhead-triceps-extension, sets: 2, reps: "10-15", rest: "60s", rir: 1 }
+  - name: Lower A
+    focus: Squat-led
+    exercises:
+      - { exercise: goblet-squat, sets: 4, reps: "8-12", rest: "2m", rir: 2 }
+      - { exercise: dumbbell-rdl, sets: 3, reps: "8-12", rest: "2m", rir: 2 }
+      - { exercise: bulgarian-split-squat, sets: 3, reps: "8-12", rest: "90s", rir: 2, notes: Each leg }
+      - { exercise: standing-calf-raise, sets: 3, reps: "10-15", rest: "60s", rir: 1, notes: Each leg, 2s pause at the bottom }
+      - { exercise: dead-bug, sets: 3, reps: "8", rest: "45s", notes: Each side, slow }
+  - name: Upper B
+    focus: Shoulders & back, more reps
+    exercises:
+      - { exercise: incline-dumbbell-press, sets: 4, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: chest-supported-row, sets: 4, reps: "10-15", rest: "90s", rir: 2 }
+      - { exercise: push-up, sets: 2, reps: "AMRAP", rest: "90s", notes: Stop one rep short of failure }
+      - { exercise: rear-delt-fly, sets: 3, reps: "12-20", rest: "60s", rir: 1 }
+      - { exercise: lateral-raise, sets: 3, reps: "12-20", rest: "60s", rir: 1 }
+      - { exercise: incline-curl, sets: 2, reps: "10-15", rest: "60s", rir: 1 }
+      - { exercise: skull-crusher, sets: 2, reps: "10-15", rest: "60s", rir: 1 }
+  - name: Lower B
+    focus: Hinge-led
+    exercises:
+      - { exercise: hip-thrust, sets: 4, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: reverse-lunge, sets: 3, reps: "8-12", rest: "90s", rir: 2, notes: Each leg }
+      - { exercise: single-leg-rdl, sets: 3, reps: "8-12", rest: "75s", rir: 2, notes: Each leg }
+      - { exercise: dumbbell-front-squat, sets: 2, reps: "12-15", rest: "90s", rir: 2 }
+      - { exercise: side-plank, sets: 3, reps: "30s", rest: "30s", notes: Each side }
+    finisher: "Farmer's carry: 4 × 40 m, heaviest dumbbells you can hold."

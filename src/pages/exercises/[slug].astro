@@ -1,0 +1,60 @@
+---
+import Page from '../../layouts/Page.astro';
+import { getExercises, getPlans, PATTERN_LABELS } from '../../lib/data';
+import { render } from 'astro:content';
+import { url } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const all = await getExercises();
+  return all.map((e) => ({ params: { slug: e.id }, props: { ex: e, all } }));
+}
+const { ex, all } = Astro.props;
+const d = ex.data;
+const { Content } = await render(ex);
+const alternatives = all.filter((e) => e.data.pattern === d.pattern && e.id !== ex.id);
+const plans = (await getPlans()).filter((p) => p.data.days.some((day) => day.exercises.some((x) => x.exercise.id === ex.id)));
+---
+<Page title={d.name} lede={d.summary}>
+  <div class="layout">
+    <article class="prose">
+      <Content />
+    </article>
+    <aside class="side">
+      <div class="card">
+        <dl>
+          <dt>Movement</dt><dd>{PATTERN_LABELS[d.pattern]}{d.unilateral ? ' · one side at a time' : ''}</dd>
+          <dt>Main muscles</dt><dd><ul class="chips">{d.primary.map((m) => <li class="chip chip-accent">{m}</li>)}</ul></dd>
+          {d.secondary.length > 0 && (<><dt>Also works</dt><dd><ul class="chips">{d.secondary.map((m) => <li class="chip">{m}</li>)}</ul></dd></>)}
+          <dt>Equipment</dt><dd><ul class="chips">{d.equipment.map((m) => <li class="chip">{m}</li>)}</ul></dd>
+          <dt>Level</dt><dd>{d.level}</dd>
+        </dl>
+      </div>
+      {alternatives.length > 0 && (
+        <div class="card">
+          <p class="eyebrow">Swap for</p>
+          <ul class="links">{alternatives.map((a) => <li><a href={url(`exercises/${a.id}/`)}>{a.data.name}</a> <span class="muted">· {a.data.equipment.join(', ')}</span></li>)}</ul>
+        </div>
+      )}
+      {plans.length > 0 && (
+        <div class="card">
+          <p class="eyebrow">Used in</p>
+          <ul class="links">{plans.map((p) => <li><a href={url(`plans/${p.id}/`)}>{p.data.title}</a></li>)}</ul>
+        </div>
+      )}
+    </aside>
+  </div>
+</Page>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 48px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .prose :global(h2:first-child) { margin-top: 0; }
+  .side { display: grid; gap: 20px; }
+  dl { margin: 0; display: grid; gap: 6px; }
+  dt { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  dt:first-child { margin-top: 0; }
+  dd { margin: 0; font-weight: 700; }
+  .eyebrow { margin: 0 0 10px; }
+  .links { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 16px; }
+  .links a { font-weight: 700; }
+</style>

@@ -1,0 +1,66 @@
+title: Dumbbell Push / Pull / Legs
+summary: Six days a week, each muscle hit twice. The highest-volume plan here, for when you've got the time and want to push muscle gain.
+goal: muscle
+level: intermediate
+daysPerWeek: 6
+weeks: 8
+minutes: 50
+equipment: [dumbbells, bench, bodyweight]
+progression: >-
+  Double progression on everything. The A days are heavier (lower reps), the B days lighter (higher reps).
+  If recovery suffers, drop to four days by skipping Push B and Pull B.
+deloads: [4, 8]
+phases:
+  - { weeks: "1-3", name: "Accumulate", detail: "Add reps each week; go up a weight when every set hits the top of the range." }
+  - { weeks: "4", name: "Deload", detail: "Half the sets." }
+  - { weeks: "5-7", name: "Intensify", detail: "Main lifts at the heavier end; last set of each isolation exercise to 0–1 reps in reserve." }
+  - { weeks: "8", name: "Deload", detail: "Half the sets, then reassess." }
+days:
+  - name: Push A
+    focus: Chest-led, heavier
+    exercises:
+      - { exercise: dumbbell-bench-press, sets: 4, reps: "6-10", rest: "2m", rir: 2 }
+      - { exercise: seated-dumbbell-press, sets: 3, reps: "8-10", rest: "90s", rir: 2 }
+      - { exercise: incline-dumbbell-press, sets: 3, reps: "10-12", rest: "90s", rir: 2 }
+      - { exercise: lateral-raise, sets: 3, reps: "12-20", rest: "60s", rir: 1 }
+      - { exercise: overhead-triceps-extension, sets: 3, reps: "10-15", rest: "60s", rir: 1 }
+  - name: Pull A
+    focus: Back thickness
+    exercises:
+      - { exercise: one-arm-dumbbell-row, sets: 4, reps: "8-10", rest: "90s", rir: 2, notes: Each side }
+      - { exercise: dumbbell-pullover, sets: 3, reps: "10-12", rest: "75s", rir: 2 }
+      - { exercise: chest-supported-row, sets: 3, reps: "10-15", rest: "75s", rir: 2 }
+      - { exercise: rear-delt-fly, sets: 3, reps: "15-20", rest: "60s", rir: 1 }
+      - { exercise: hammer-curl, sets: 3, reps: "10-12", rest: "60s", rir: 1 }
+  - name: Legs A
+    focus: Quads
+    exercises:
+      - { exercise: goblet-squat, sets: 4, reps: "8-12", rest: "2m", rir: 2 }
+      - { exercise: bulgarian-split-squat, sets: 3, reps: "8-10", rest: "90s", rir: 2, notes: Each leg }
+      - { exercise: dumbbell-rdl, sets: 3, reps: "10-12", rest: "90s", rir: 2 }
+      - { exercise: standing-calf-raise, sets: 4, reps: "10-15", rest: "45s", rir: 1, notes: Each leg }
+      - { exercise: plank, sets: 3, reps: "45s", rest: "30s" }
+  - name: Push B
+    focus: Shoulders-led, lighter
+    exercises:
+      - { exercise: standing-dumbbell-press, sets: 3, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: incline-dumbbell-press, sets: 3, reps: "10-15", rest: "75s", rir: 2 }
+      - { exercise: dumbbell-fly, sets: 3, reps: "12-15", rest: "60s", rir: 1 }
+      - { exercise: lateral-raise, sets: 4, reps: "15-20", rest: "45s", rir: 1 }
+      - { exercise: skull-crusher, sets: 3, reps: "12-15", rest: "60s", rir: 1 }
+  - name: Pull B
+    focus: Back width & arms
+    exercises:
+      - { exercise: bent-over-dumbbell-row, sets: 3, reps: "10-12", rest: "90s", rir: 2 }
+      - { exercise: dumbbell-pullover, sets: 3, reps: "12-15", rest: "60s", rir: 2 }
+      - { exercise: rear-delt-fly, sets: 3, reps: "15-20", rest: "45s", rir: 1 }
+      - { exercise: incline-curl, sets: 3, reps: "10-12", rest: "60s", rir: 1 }
+      - { exercise: dumbbell-shrug, sets: 3, reps: "12-15", rest: "60s", rir: 1 }
+  - name: Legs B
+    focus: Hamstrings & glutes
+    exercises:
+      - { exercise: hip-thrust, sets: 4, reps: "8-12", rest: "90s", rir: 2 }
+      - { exercise: single-leg-rdl, sets: 3, reps: "8-12", rest: "75s", rir: 2, notes: Each leg }
+      - { exercise: dumbbell-front-squat, sets: 3, reps: "10-12", rest: "90s", rir: 2 }
+      - { exercise: step-up, sets: 3, reps: "10", rest: "60s", notes: Each leg }
+      - { exercise: side-plank, sets: 3, reps: "30s", rest: "30s", notes: Each side }

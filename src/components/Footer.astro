@@ -1,0 +1,45 @@
+---
+import { SITE, url } from '../lib/site';
+const year = new Date().getFullYear();
+---
+<footer class="site-footer">
+  <div class="stripe" aria-hidden="true"></div>
+  <div class="foot">
+    <div class="container inner">
+      <span class="mark">{SITE.title}</span>
+      <nav aria-label="Footer">
+        <a href={url('guides/how-this-site-works/')}>How it works</a>
+        <a href={SITE.github}>GitHub</a>
+        {SITE.siblings.map((s) => <a href={s.href}>{s.label}</a>)}
+      </nav>
+      <span class="copy">© {year} {SITE.author}</span>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer { margin-top: 80px; }
+  .foot { background: var(--black); color: #b9bac0; }
+  .inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+    align-items: center;
+    padding-top: 28px;
+    padding-bottom: 40px;
+    font-size: 15px;
+  }
+  .mark {
+    flex: 1 1 auto;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 800;
+    font-size: 26px;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  nav a { color: #fff; padding: 10px 0; text-decoration-color: var(--accent); }
+  nav a:hover { color: var(--go); }
+  .copy { flex-basis: 100%; }
+</style>

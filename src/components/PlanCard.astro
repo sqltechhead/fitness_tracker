@@ -1,0 +1,25 @@
+---
+import type { Plan } from '../lib/data';
+import { GOAL_LABELS } from '../lib/data';
+import { url } from '../lib/site';
+interface Props { plan: Plan }
+const { plan } = Astro.props;
+const d = plan.data;
+---
+<a href={url(`plans/${plan.id}/`)} class="card card-link lift plan-card">
+  <p class="eyebrow">{GOAL_LABELS[d.goal]} · {d.level}</p>
+  <h3>{d.title}</h3>
+  <p class="summary">{d.summary}</p>
+  <ul class="chips">
+    <li class="chip chip-accent">{d.daysPerWeek} days / week</li>
+    <li class="chip">{d.weeks} weeks</li>
+    {d.minutes && <li class="chip">~{d.minutes} min</li>}
+  </ul>
+</a>
+
+<style>
+  .plan-card { display: flex; flex-direction: column; gap: 10px; }
+  h3 { font-size: 2rem; }
+  .eyebrow { margin: 0; }
+  .summary { margin: 0 0 6px; color: var(--text-2); font-size: 16px; flex: 1; }
+</style>

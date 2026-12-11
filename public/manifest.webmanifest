@@ -1,0 +1,10 @@
+{
+  "name": "Fitness Training",
+  "short_name": "Fitness",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121214",
+  "theme_color": "#0e0e10",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

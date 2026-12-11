@@ -1,0 +1,36 @@
+title: Express 30
+summary: Three 30-minute full-body sessions for busy weeks. Fewer exercises with short rests, all on dumbbells, a bench and the floor.
+goal: general
+level: beginner
+daysPerWeek: 3
+weeks: 6
+minutes: 30
+equipment: [dumbbells, bench, bodyweight]
+progression: >-
+  Rest exactly as written — the short rests are the point. Add a rep a week; when every set hits the top
+  of the range, go up a dumbbell.
+phases:
+  - { weeks: "1-3", name: "Groove", detail: "Moderate weights, strict rests. Get the whole session done inside 30 minutes." }
+  - { weeks: "4-6", name: "Load", detail: "Go up a dumbbell on anything that hit the top of its range in week 3." }
+days:
+  - name: Express A
+    focus: Squat, press, row
+    exercises:
+      - { exercise: goblet-squat, sets: 3, reps: "10-12", rest: "60s", rir: 2 }
+      - { exercise: dumbbell-bench-press, sets: 3, reps: "8-12", rest: "60s", rir: 2 }
+      - { exercise: one-arm-dumbbell-row, sets: 3, reps: "10-12", rest: "45s", rir: 2, notes: Each side }
+      - { exercise: plank, sets: 2, reps: "40s", rest: "30s" }
+  - name: Express B
+    focus: Hinge, overhead, pull
+    exercises:
+      - { exercise: dumbbell-rdl, sets: 3, reps: "10-12", rest: "60s", rir: 2 }
+      - { exercise: seated-dumbbell-press, sets: 3, reps: "8-12", rest: "60s", rir: 2 }
+      - { exercise: chest-supported-row, sets: 3, reps: "10-15", rest: "45s", rir: 2 }
+      - { exercise: dead-bug, sets: 2, reps: "8", rest: "30s", notes: Each side }
+  - name: Express C
+    focus: Single leg, push-ups, carries
+    exercises:
+      - { exercise: reverse-lunge, sets: 3, reps: "8-10", rest: "60s", rir: 2, notes: Each leg }
+      - { exercise: push-up, sets: 3, reps: "AMRAP", rest: "60s", notes: Stop one short of failure }
+      - { exercise: hip-thrust, sets: 3, reps: "10-15", rest: "45s", rir: 2 }
+      - { exercise: farmers-carry, sets: 3, reps: "40m", rest: "45s" }
